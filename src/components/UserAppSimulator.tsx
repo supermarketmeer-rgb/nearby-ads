@@ -1,0 +1,1194 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Award, Bell, Bookmark, CheckCheck, Clock, Copy, Flag, Gift, Heart, List, Map as MapIcon, MapPin, Search, Shield, Star, Trash2 } from 'lucide-react';
+import type {
+  Campaign,
+  LoyaltyCard,
+  NotificationEvent,
+  Store,
+  StoreCategory,
+  StoreReview,
+  UserPrivacyPreferences,
+} from '../../shared/types.ts';
+import { api } from '../lib/api.ts';
+import { formatDateAr, formatMeters } from '../lib/format.ts';
+import { LeafletMap } from './LeafletMap.tsx';
+import { QrCodeImg } from './QrCodeImg.tsx';
+
+const HILLA_CENTER = { lat: 32.4822, lng: 44.4328 };
+
+function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(a))));
+}
+
+function formatCountdownAr(endDate: string, nowMs: number): { text: string; urgent: boolean } {
+  const target = new Date(`${endDate}T23:59:59`).getTime();
+  if (!Number.isFinite(target)) return { text: endDate, urgent: false };
+  const diffMs = target - nowMs;
+  if (diffMs <= 0) return { text: 'منتهي', urgent: true };
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  if (days >= 2) return { text: `باقي ${days} يوم و ${hours} س`, urgent: false };
+  if (days === 1) return { text: `باقي يوم و ${hours} س`, urgent: true };
+  if (hours > 0) return { text: `باقي ${hours} س و ${minutes} د`, urgent: true };
+  return { text: `باقي ${Math.max(1, minutes)} دقيقة`, urgent: true };
+}
+
+const FAV_STORAGE_KEY = 'nearby_ads_fav_ids';
+
+interface UserAppSimulatorProps {
+  stores: Store[];
+  campaigns: Campaign[];
+  categories: StoreCategory[];
+  userPrefs: UserPrivacyPreferences;
+  notificationEvents: NotificationEvent[];
+  reviews?: StoreReview[];
+  loyaltyCards?: LoyaltyCard[];
+  onRefresh: () => Promise<void>;
+  onNotify: (msg: string, tone?: 'success' | 'error') => void;
+}
+
+export function UserAppSimulator({
+  stores,
+  campaigns,
+  categories,
+  userPrefs,
+  notificationEvents,
+  reviews = [],
+  loyaltyCards = [],
+  onRefresh,
+  onNotify,
+}: UserAppSimulatorProps) {
+  const [phoneTab, setPhoneTab] = useState<'map' | 'offers' | 'inbox' | 'saved' | 'privacy'>('offers');
+  const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  const [reportReason, setReportReason] = useState('إعلان غير دقيق أو منتهي');
+  const [reportDetails, setReportDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Walking route & user pin state for map directions
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(HILLA_CENTER);
+  const [routeTargetStoreId, setRouteTargetStoreId] = useState<number | null>(null);
+
+  // Store reviews & loyalty stamp card state
+  const [reviewerName, setReviewerName] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewPromoCode, setReviewPromoCode] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [loyaltyBusy, setLoyaltyBusy] = useState(false);
+
+  // Live inbox read state
+  const [readIds, setReadIds] = useState<number[]>([]);
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'unread'>('all');
+
+  // Offers search, filter, map toggle, favorites-only, and live countdown clock
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'all'>('all');
+  const [sortBy, setSortBy] = useState<'nearest' | 'newest'>('nearest');
+  const [offersView, setOffersView] = useState<'list' | 'map'>('list');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [localFavIds, setLocalFavIds] = useState<number[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(FAV_STORAGE_KEY);
+      if (!raw) return userPrefs.savedCampaignIds;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is number => typeof x === 'number') : userPrefs.savedCampaignIds;
+    } catch {
+      return userPrefs.savedCampaignIds;
+    }
+  });
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const favoriteIds = useMemo(() => {
+    return Array.from(new Set([...userPrefs.savedCampaignIds, ...localFavIds]));
+  }, [userPrefs.savedCampaignIds, localFavIds]);
+
+  const activeCampaigns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = campaigns
+      .map((c) => {
+        const store = stores.find((s) => s.id === c.storeId);
+        if (!store) return null;
+        if (c.status !== 'active' || store.approvalStatus !== 'approved') return null;
+        if (!userPrefs.allowedCategoryIds.includes(store.categoryId)) return null;
+        if (selectedCategoryId !== 'all' && store.categoryId !== selectedCategoryId) return null;
+        if (favoritesOnly && !favoriteIds.includes(c.id)) return null;
+        if (q) {
+          const hay = `${store.nameAr} ${store.nameEn} ${c.titleAr} ${c.headlineAr} ${c.promoCode} ${c.discountText}`.toLowerCase();
+          if (!hay.includes(q)) return null;
+        }
+        return {
+          campaign: c,
+          store,
+          distance: distanceMeters(HILLA_CENTER.lat, HILLA_CENTER.lng, store.lat, store.lng),
+        };
+      })
+      .filter((x): x is { campaign: Campaign; store: Store; distance: number } => x !== null);
+
+    if (sortBy === 'nearest') {
+      list.sort((a, b) => a.distance - b.distance);
+    } else {
+      list.sort((a, b) => b.campaign.id - a.campaign.id);
+    }
+    return list;
+  }, [campaigns, stores, userPrefs.allowedCategoryIds, selectedCategoryId, searchQuery, sortBy, favoritesOnly, favoriteIds]);
+
+  const savedCampaigns = campaigns.filter((c) => favoriteIds.includes(c.id));
+  const detailCampaign = campaigns.find((c) => c.id === selectedCampaignId) ?? null;
+  const detailStore = detailCampaign ? stores.find((s) => s.id === detailCampaign.storeId) : null;
+
+  const unreadCount = useMemo(
+    () => notificationEvents.filter((ev) => !readIds.includes(ev.id)).length,
+    [notificationEvents, readIds]
+  );
+
+  const visibleNotifications = useMemo(
+    () =>
+      inboxFilter === 'unread'
+        ? notificationEvents.filter((ev) => !readIds.includes(ev.id))
+        : notificationEvents,
+    [notificationEvents, readIds, inboxFilter]
+  );
+
+  const markRead = (id: number) => {
+    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const markAllRead = () => {
+    setReadIds(notificationEvents.map((ev) => ev.id));
+    onNotify('تم تعليم جميع الإشعارات كمقروءة.', 'success');
+  };
+
+  const togglePref = async (patch: Partial<UserPrivacyPreferences>) => {
+    setBusy(true);
+    try {
+      await api.savePreferences(patch);
+      await onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر تحديث الإعدادات.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleCategory = async (categoryId: number) => {
+    const exists = userPrefs.allowedCategoryIds.includes(categoryId);
+    const next = exists
+      ? userPrefs.allowedCategoryIds.filter((id) => id !== categoryId)
+      : [...userPrefs.allowedCategoryIds, categoryId];
+    await togglePref({ allowedCategoryIds: next });
+  };
+
+  const toggleSave = async (campaignId: number) => {
+    const exists = favoriteIds.includes(campaignId);
+    const next = exists
+      ? favoriteIds.filter((id) => id !== campaignId)
+      : [...favoriteIds, campaignId];
+    setLocalFavIds(next);
+    try {
+      window.localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    await togglePref({ savedCampaignIds: next });
+    if (!exists) {
+      await api.interactCampaign(campaignId, 'saves');
+      await onRefresh();
+    }
+    onNotify(exists ? 'تمت إزالة العرض من المفضلة.' : 'تم حفظ العرض في المفضلة.', 'success');
+  };
+
+  const handleOpenOffer = async (camp: Campaign) => {
+    setSelectedCampaignId(camp.id);
+    try {
+      await api.interactCampaign(camp.id, 'adOpens');
+      await onRefresh();
+    } catch {
+      // Non-blocking interaction tracking
+    }
+  };
+
+  const handleCopyPromo = async (camp: Campaign) => {
+    try {
+      await navigator.clipboard.writeText(camp.promoCode);
+      await api.interactCampaign(camp.id, 'promoCopies');
+      await onRefresh();
+      onNotify(`تم نسخ رمز العرض: ${camp.promoCode}`, 'success');
+    } catch {
+      onNotify(`رمز العرض: ${camp.promoCode}`, 'success');
+    }
+  };
+
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportingId) return;
+    setBusy(true);
+    try {
+      await api.createComplaint({
+        campaignId: reportingId,
+        reasonCategory: reportReason,
+        details: reportDetails,
+      });
+      setReportingId(null);
+      setReportDetails('');
+      await onRefresh();
+      onNotify('تم إرسال البلاغ للإدارة المركزية لمراجعته.', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر إرسال البلاغ.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteData = async () => {
+    setBusy(true);
+    try {
+      await api.deleteUserData();
+      await onRefresh();
+      onNotify('تم إيقاف الموقع وحذف التفضيلات والمحفوظات بنجاح.', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر حذف البيانات.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          تطبيق المستخدم (معاينة تفاعلية)
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          تجربة كاملة لتطبيق الهواتف (Android / iOS) مع صندوق إشعارات حي يستقبل مباشرة مخرجات مختبر النطاق الجغرافي.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Mobile Viewport Frame */}
+        <div className="lg:col-span-5 mx-auto w-full max-w-[400px] rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden shadow-sm">
+          {/* App Top Bar */}
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">الإعلانات القريبة</div>
+              <div className="text-[11px] text-slate-500">الحلة · محافظة بابل</div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneTab('inbox');
+                  setSelectedCampaignId(null);
+                }}
+                className="relative text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400"
+                title="صندوق الإشعارات الحي"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -left-1.5 min-w-[16px] h-4 px-1 rounded-full bg-teal-700 text-white text-[10px] font-mono leading-4 text-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400">
+                {userPrefs.nearbyAdsEnabled && userPrefs.locationConsentGranted ? 'الموقع مفعّل' : 'متوقف'}
+              </span>
+            </div>
+          </div>
+
+          {/* Mobile Body */}
+          <div className="p-4 h-[520px] overflow-y-auto space-y-3">
+            {detailCampaign && detailStore ? (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCampaignId(null)}
+                  className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                >
+                  العودة إلى القائمة
+                </button>
+                <div className="aspect-[16/9] rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <img
+                    src={detailCampaign.bannerUrl || detailStore.imageUrl}
+                    alt={detailCampaign.titleAr}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                  <span>{detailStore.nameAr} · {detailCampaign.discountText}</span>
+                  {(() => {
+                    const cd = formatCountdownAr(detailCampaign.endDate, nowMs);
+                    return (
+                      <span className={`inline-flex items-center gap-1 font-mono tabular-nums ${cd.urgent ? 'text-amber-700 dark:text-amber-400 font-medium' : 'text-teal-700 dark:text-teal-400'}`}>
+                        <Clock className="w-3 h-3" />
+                        {cd.text}
+                      </span>
+                    );
+                  })()}
+                </div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  {detailCampaign.titleAr}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {detailCampaign.headlineAr}
+                </p>
+                <p className="text-xs text-slate-500 leading-relaxed">{detailCampaign.detailsAr}</p>
+
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 p-3 flex items-center gap-3">
+                  <QrCodeImg
+                    value={`NEARBY:${detailCampaign.id}:${detailCampaign.promoCode.toUpperCase()}`}
+                    size={96}
+                    alt={`رمز QR لعرض ${detailStore.nameAr}`}
+                    className="shrink-0"
+                  />
+                  <div className="space-y-1 text-[11px] min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">قسيمة QR للاسترداد المباشر</div>
+                    <div className="text-slate-500 dark:text-slate-400 leading-relaxed">
+                      أبرز هذا الرمز لصاحب المحل للتحقق الفوري وتطبيق {detailCampaign.discountText}.
+                    </div>
+                    <div className="font-mono text-[10px] text-teal-700 dark:text-teal-400 truncate" dir="ltr">
+                      NEARBY:{detailCampaign.id}:{detailCampaign.promoCode.toUpperCase()}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPromo(detailCampaign)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white px-3 py-2 text-xs font-medium font-mono"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {detailCampaign.promoCode}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSave(detailCampaign.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${
+                      favoriteIds.includes(detailCampaign.id)
+                        ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300'
+                        : 'border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    <Bookmark className="w-3.5 h-3.5" />
+                    {favoriteIds.includes(detailCampaign.id) ? 'في المفضلة' : 'حفظ العرض'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.interactCampaign(detailCampaign.id, 'directionsClicks');
+                      await onRefresh();
+                      setRouteTargetStoreId(detailStore.id);
+                      setPhoneTab('map');
+                      setSelectedCampaignId(null);
+                      onNotify(`تم رسم مسار المشي نحو ${detailStore.nameAr} على الخريطة.`, 'success');
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    مسار المشي على الخريطة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportingId(detailCampaign.id)}
+                    className="inline-flex items-center gap-1 text-xs text-red-600 dark:text-red-400"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    الإبلاغ عن الإعلان
+                  </button>
+                </div>
+
+                {reportingId === detailCampaign.id && (
+                  <form onSubmit={handleReportSubmit} className="pt-2 space-y-2 border-t border-slate-100 dark:border-slate-800">
+                    <select
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"
+                    >
+                      <option value="إعلان غير دقيق أو منتهي">إعلان غير دقيق أو منتهي</option>
+                      <option value="اختلاف تفاصيل الخصم">اختلاف تفاصيل الخصم</option>
+                      <option value="محتوى غير مناسب">محتوى غير مناسب</option>
+                    </select>
+                    <textarea
+                      required
+                      rows={2}
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                      placeholder="اشرح المشكلة بإيجاز..."
+                      className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"
+                    />
+                    <button type="submit" disabled={busy} className="w-full rounded bg-red-700 text-white py-1.5 text-xs font-medium">
+                      إرسال البلاغ للإدارة
+                    </button>
+                  </form>
+                )}
+
+                {/* Digital Loyalty Stamp Card */}
+                {(() => {
+                  const storeCards = loyaltyCards.filter((lc) => lc.storeId === detailStore.id);
+                  const card = storeCards[0] ?? null;
+                  const target = card?.targetStamps ?? 5;
+                  const stamps = card?.stamps ?? 0;
+                  const rewardsClaimed = card?.rewardsClaimed ?? 0;
+                  const ready = stamps >= target;
+                  return (
+                    <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
+                          <Award className="w-4 h-4" />
+                          <span>بطاقة الولاء والطوابع الرقمية</span>
+                        </div>
+                        <span className="font-mono text-[11px] tabular-nums text-amber-800 dark:text-amber-400">
+                          {Math.min(stamps, target)}/{target}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {Array.from({ length: target }).map((_, idx) => {
+                          const filled = idx < stamps;
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex-1 h-8 rounded border flex items-center justify-center text-xs font-semibold transition-colors ${
+                                filled
+                                  ? 'bg-amber-500 border-amber-600 text-white'
+                                  : 'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-800 text-amber-300'
+                              }`}
+                            >
+                              {filled ? '★' : idx + 1}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-amber-900/80 dark:text-amber-300/80">
+                        <span>تُضاف الطوابع تلقائياً عند كل استرداد QR.</span>
+                        {rewardsClaimed > 0 && (
+                          <span className="font-mono tabular-nums">مكافآت مستلمة: {rewardsClaimed}</span>
+                        )}
+                      </div>
+                      {ready && card && (
+                        <button
+                          type="button"
+                          disabled={loyaltyBusy}
+                          onClick={async () => {
+                            setLoyaltyBusy(true);
+                            try {
+                              await api.claimLoyaltyReward(detailStore.id, card.customerRef);
+                              await onRefresh();
+                              onNotify(`تم تفعيل مكافأة الولاء لدى ${detailStore.nameAr}!`, 'success');
+                            } catch (err) {
+                              onNotify(err instanceof Error ? err.message : 'تعذر استلام المكافأة.', 'error');
+                            } finally {
+                              setLoyaltyBusy(false);
+                            }
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white py-1.5 text-xs font-semibold disabled:opacity-60"
+                        >
+                          <Gift className="w-3.5 h-3.5" />
+                          استلام مكافأة الولاء المجانية
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Customer Star Reviews & Verified Redemptions */}
+                {(() => {
+                  const storeReviews = reviews.filter((r) => r.storeId === detailStore.id && !r.isHidden);
+                  const avg =
+                    storeReviews.length > 0
+                      ? storeReviews.reduce((s, r) => s + r.rating, 0) / storeReviews.length
+                      : 0;
+                  return (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          تقييمات الزبائن ({storeReviews.length})
+                        </h4>
+                        {storeReviews.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            {avg.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!reviewerName.trim() || !reviewComment.trim()) return;
+                          setReviewBusy(true);
+                          try {
+                            const res = await api.createReview({
+                              storeId: detailStore.id,
+                              reviewerName: reviewerName.trim(),
+                              rating: reviewRating,
+                              comment: reviewComment.trim(),
+                              promoCode: reviewPromoCode.trim() || detailCampaign.promoCode,
+                            });
+                            setReviewerName('');
+                            setReviewComment('');
+                            setReviewPromoCode('');
+                            setReviewRating(5);
+                            await onRefresh();
+                            onNotify(
+                              res.review.verifiedRedemption
+                                ? 'تم نشر تقييمك الموثق المرتبط باسترداد القسيمة.'
+                                : 'تم نشر تقييمك بنجاح.',
+                              'success'
+                            );
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'تعذر إرسال التقييم.', 'error');
+                          } finally {
+                            setReviewBusy(false);
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300">أضف تقييمك</span>
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => setReviewRating(star)}
+                                aria-label={`تقييم ${star} نجوم`}
+                                className="p-0.5"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    star <= reviewRating
+                                      ? 'fill-amber-400 text-amber-500'
+                                      : 'text-slate-300 dark:text-slate-600'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            required
+                            value={reviewerName}
+                            onChange={(e) => setReviewerName(e.target.value)}
+                            placeholder="الاسم"
+                            className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]"
+                          />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={reviewPromoCode}
+                            onChange={(e) => setReviewPromoCode(e.target.value.toUpperCase())}
+                            placeholder={detailCampaign.promoCode}
+                            className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-mono"
+                          />
+                        </div>
+                        <textarea
+                          required
+                          rows={2}
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="شارك تجربتك مع المحل والعرض..."
+                          className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={reviewBusy}
+                          className="w-full rounded bg-teal-700 hover:bg-teal-800 text-white py-1.5 text-[11px] font-medium disabled:opacity-60"
+                        >
+                          {reviewBusy ? 'جارٍ النشر...' : 'إرسال التقييم'}
+                        </button>
+                      </form>
+
+                      {storeReviews.length === 0 ? (
+                        <p className="text-[11px] text-slate-500 text-center py-2">لا توجد تقييمات بعد — كن أول من يقيّم.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {storeReviews.slice(0, 8).map((rev) => (
+                            <div
+                              key={rev.id}
+                              className="rounded border border-slate-200 dark:border-slate-800 p-2.5 space-y-1 text-[11px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-slate-900 dark:text-slate-100">{rev.reviewerName}</span>
+                                <span className="inline-flex items-center gap-0.5 text-amber-500 font-mono tabular-nums">
+                                  <Star className="w-3 h-3 fill-current" />
+                                  {rev.rating}
+                                </span>
+                              </div>
+                              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{rev.comment}</p>
+                              <div className="flex items-center justify-between text-[10px] text-slate-500">
+                                <span>{formatDateAr(rev.createdAt)}</span>
+                                {rev.verifiedRedemption && (
+                                  <span className="text-teal-700 dark:text-teal-400 font-medium">
+                                    استرداد موثق ({rev.promoCode})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : phoneTab === 'offers' ? (
+              <div className="space-y-3">
+                {/* Search & Sort Controls */}
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="ابحث عن محل أو خصم أو رمز..."
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as 'nearest' | 'newest')}
+                    aria-label="ترتيب العروض"
+                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] shrink-0"
+                  >
+                    <option value="nearest">الأقرب مسافة</option>
+                    <option value="newest">الأحدث</option>
+                  </select>
+                </div>
+
+                {/* Category Filter Chips + Favorites Toggle + List/Map Switch */}
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFavoritesOnly((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] whitespace-nowrap shrink-0 ${
+                      favoritesOnly
+                        ? 'bg-rose-600 text-white border-rose-600'
+                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Heart className={`w-3 h-3 ${favoritesOnly ? 'fill-current' : ''}`} />
+                    المفضلة فقط ({favoriteIds.length})
+                  </button>
+                  <div className="inline-flex items-center rounded border border-slate-300 dark:border-slate-700 overflow-hidden text-[11px] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setOffersView('list')}
+                      className={`inline-flex items-center gap-1 px-2 py-1 ${
+                        offersView === 'list' ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <List className="w-3 h-3" />
+                      قائمة
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOffersView('map')}
+                      className={`inline-flex items-center gap-1 px-2 py-1 ${
+                        offersView === 'map' ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <MapIcon className="w-3 h-3" />
+                      خريطة
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId('all')}
+                    className={`px-2.5 py-1 rounded border text-[11px] whitespace-nowrap shrink-0 ${
+                      selectedCategoryId === 'all'
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    الكل
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      type="button"
+                      key={cat.id}
+                      onClick={() => setSelectedCategoryId(cat.id)}
+                      className={`px-2.5 py-1 rounded border text-[11px] whitespace-nowrap shrink-0 ${
+                        selectedCategoryId === cat.id
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {cat.nameAr}
+                    </button>
+                  ))}
+                </div>
+
+                {!userPrefs.locationConsentGranted || !userPrefs.nearbyAdsEnabled ? (
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300 space-y-2">
+                    <p>استقبال الإعلانات القريبة متوقف حالياً احتراماً لخصوصيتك.</p>
+                    <button
+                      type="button"
+                      onClick={() => togglePref({ locationConsentGranted: true, nearbyAdsEnabled: true, pushEnabled: true })}
+                      className="rounded bg-teal-700 text-white px-3 py-1.5 text-xs font-medium"
+                    >
+                      تفعيل العروض القريبة بموافقتي
+                    </button>
+                  </div>
+                ) : activeCampaigns.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-8">
+                    {favoritesOnly
+                      ? 'لا توجد عروض محفوظة مطابقة للبحث حالياً.'
+                      : 'لا توجد عروض مطابقة للبحث أو الفئة المختارة حالياً.'}
+                  </p>
+                ) : offersView === 'map' ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-slate-500">انقر على أي دائرة عرض لفتح التفاصيل وقسيمة QR.</p>
+                    <LeafletMap
+                      center={[HILLA_CENTER.lat, HILLA_CENTER.lng]}
+                      zoom={15}
+                      heightClass="h-[340px]"
+                      circles={activeCampaigns.map(({ campaign: c, store: s }) => ({
+                        id: c.id,
+                        lat: s.lat,
+                        lng: s.lng,
+                        radiusMeters: c.radiusMeters,
+                        label: s.nameAr,
+                        sublabel: `${c.discountText} · ${formatCountdownAr(c.endDate, nowMs).text}`,
+                        color: favoriteIds.includes(c.id) ? '#e11d48' : '#0f766e',
+                      }))}
+                      onSelectCircle={(id) => {
+                        const camp = campaigns.find((c) => c.id === id);
+                        if (camp) void handleOpenOffer(camp);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  activeCampaigns.map(({ campaign: camp, store, distance }) => {
+                    const isFav = favoriteIds.includes(camp.id);
+                    const cd = formatCountdownAr(camp.endDate, nowMs);
+                    return (
+                      <div
+                        key={camp.id}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden cursor-pointer hover:border-teal-600 transition-colors"
+                        onClick={() => handleOpenOffer(camp)}
+                      >
+                        <div className="relative aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <img
+                            src={camp.bannerUrl || store.imageUrl}
+                            alt={camp.titleAr}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void toggleSave(camp.id);
+                            }}
+                            title={isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+                            className={`absolute top-2 left-2 p-1.5 rounded-full border transition-colors ${
+                              isFav
+                                ? 'bg-rose-600 border-rose-600 text-white'
+                                : 'bg-white/90 border-slate-200 text-slate-700 hover:text-rose-600'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
+                          </button>
+                        </div>
+                        <div className="p-3 space-y-1">
+                          <div className="text-[11px] text-slate-500 flex items-center justify-between gap-2">
+                            <span className="truncate">{store.nameAr} · {camp.discountText}</span>
+                            <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400 shrink-0">
+                              {formatMeters(distance)}
+                            </span>
+                          </div>
+                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {camp.titleAr}
+                          </div>
+                          <div className="text-[11px] flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-slate-500 font-mono tabular-nums inline-flex items-center gap-1.5">
+                              <span>{camp.promoCode}</span>
+                              {(() => {
+                                const sRevs = reviews.filter((r) => r.storeId === store.id && !r.isHidden);
+                                if (sRevs.length === 0) return null;
+                                const avg = sRevs.reduce((acc, r) => acc + r.rating, 0) / sRevs.length;
+                                return (
+                                  <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
+                                    <Star className="w-3 h-3 fill-current" />
+                                    {avg.toFixed(1)}
+                                  </span>
+                                );
+                              })()}
+                            </span>
+                            <span className={`inline-flex items-center gap-1 font-mono tabular-nums shrink-0 ${cd.urgent ? 'text-amber-700 dark:text-amber-400 font-medium' : 'text-slate-500'}`}>
+                              <Clock className="w-3 h-3" />
+                              {cd.text}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : phoneTab === 'inbox' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setInboxFilter('all')}
+                      className={`px-2 py-1 rounded ${inboxFilter === 'all' ? 'bg-white dark:bg-slate-900 shadow-sm font-medium' : 'text-slate-500'}`}
+                    >
+                      الكل ({notificationEvents.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInboxFilter('unread')}
+                      className={`px-2 py-1 rounded ${inboxFilter === 'unread' ? 'bg-white dark:bg-slate-900 shadow-sm font-medium' : 'text-slate-500'}`}
+                    >
+                      غير مقروء ({unreadCount})
+                    </button>
+                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" />
+                      تعليم الكل كمقروء
+                    </button>
+                  )}
+                </div>
+
+                {visibleNotifications.length === 0 ? (
+                  <div className="text-center py-10 space-y-2 text-xs text-slate-500">
+                    <Bell className="w-6 h-6 mx-auto opacity-40" />
+                    <p>لا توجد إشعارات {inboxFilter === 'unread' ? 'غير مقروءة' : 'مسجلة'} حالياً.</p>
+                    <p className="text-[11px]">
+                      انتقل إلى «مختبر النطاق» واضغط «تقييم وإرسال» لتصل الإشعارات هنا مباشرة.
+                    </p>
+                  </div>
+                ) : (
+                  visibleNotifications.map((ev) => {
+                    const camp = campaigns.find((c) => c.id === ev.campaignId);
+                    const isUnread = !readIds.includes(ev.id);
+                    return (
+                      <div
+                        key={ev.id}
+                        onClick={() => {
+                          markRead(ev.id);
+                          if (camp) void handleOpenOffer(camp);
+                        }}
+                        className={`rounded-lg border p-3 space-y-1 cursor-pointer transition-colors ${
+                          isUnread
+                            ? 'border-teal-300 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/25'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                            {ev.storeNameAr}
+                          </span>
+                          <span className="text-[10px] font-mono uppercase text-teal-700 dark:text-teal-400">
+                            {ev.channel} · {formatMeters(ev.distanceMeters)}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                          {camp ? camp.headlineAr : 'إشعار جغرافي مرسل عند دخول النطاق'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 flex items-center justify-between pt-0.5">
+                          <span>{formatDateAr(ev.createdAt)}</span>
+                          <span>{isUnread ? 'جديد · انقر للفتح' : 'مقروء'}</span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : phoneTab === 'map' ? (
+              <div className="space-y-3">
+                {(() => {
+                  const targetStore = routeTargetStoreId
+                    ? stores.find((s) => s.id === routeTargetStoreId) ?? null
+                    : null;
+                  const routeDist = targetStore
+                    ? distanceMeters(userCoords.lat, userCoords.lng, targetStore.lat, targetStore.lng)
+                    : 0;
+                  const walkMinutes = Math.max(1, Math.round(routeDist / 80));
+                  const driveMinutes = Math.max(1, Math.round(routeDist / 400));
+                  const routeCoords: [number, number][] = targetStore
+                    ? [
+                        [userCoords.lat, userCoords.lng],
+                        [
+                          (userCoords.lat + targetStore.lat) / 2 + 0.00045,
+                          (userCoords.lng + targetStore.lng) / 2 - 0.00035,
+                        ],
+                        [targetStore.lat, targetStore.lng],
+                      ]
+                    : [];
+                  return (
+                    <>
+                      <p className="text-[11px] text-slate-500">
+                        اسحب دبوس موقعك أو انقر على أي متجر لعرض مسار المشي والوقت التقديري داخل الحلة.
+                      </p>
+                      {targetStore && (
+                        <div className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-3 flex items-center justify-between gap-2 text-xs">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="font-semibold text-teal-900 dark:text-teal-200 truncate">
+                              المسار نحو: {targetStore.nameAr}
+                            </div>
+                            <div className="text-[11px] text-teal-800 dark:text-teal-300 font-mono tabular-nums">
+                              المسافة: {formatMeters(routeDist)} · مشياً ~{walkMinutes} د · بالسيارة ~{driveMinutes} د
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRouteTargetStoreId(null)}
+                            className="rounded border border-teal-300 dark:border-teal-700 px-2 py-1 text-[10px] text-teal-800 dark:text-teal-200 shrink-0"
+                          >
+                            إلغاء المسار
+                          </button>
+                        </div>
+                      )}
+                      <LeafletMap
+                        center={targetStore ? [targetStore.lat, targetStore.lng] : [userCoords.lat, userCoords.lng]}
+                        zoom={15}
+                        heightClass="h-[385px]"
+                        userPin={[userCoords.lat, userCoords.lng]}
+                        draggableUserPin
+                        onUserPinDrag={(lat, lng) => setUserCoords({ lat, lng })}
+                        routePath={routeCoords}
+                        selectedStoreId={targetStore?.id ?? null}
+                        circles={activeCampaigns.map(({ campaign: c, store: s }) => ({
+                          id: s.id,
+                          lat: s.lat,
+                          lng: s.lng,
+                          radiusMeters: c.radiusMeters,
+                          label: s.nameAr,
+                          sublabel: `${c.discountText} · ${formatMeters(distanceMeters(userCoords.lat, userCoords.lng, s.lat, s.lng))}`,
+                          color: targetStore?.id === s.id ? '#0d9488' : undefined,
+                        }))}
+                        onSelectCircle={(id) => {
+                          setRouteTargetStoreId(Number(id));
+                        }}
+                      />
+                    </>
+                  );
+                })()}
+              </div>
+            ) : phoneTab === 'saved' ? (
+              <div className="space-y-3">
+                {savedCampaigns.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-8">
+                    لم تقم بحفظ أي عرض في المفضلة بعد.
+                  </p>
+                ) : (
+                  savedCampaigns.map((camp) => {
+                    const store = stores.find((s) => s.id === camp.storeId);
+                    return (
+                      <div key={camp.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs text-slate-500">{store?.nameAr}</div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenOffer(camp)}
+                            className="text-sm font-semibold text-right truncate block hover:underline"
+                          >
+                            {camp.titleAr}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(camp.id)}
+                          className="text-xs text-red-600 shrink-0"
+                        >
+                          إزالة
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4 text-xs">
+                <div className="flex items-start gap-2 text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <Shield className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
+                  <span>
+                    لا تتم مشاركة هويتك أو رقم هاتفك مع أصحاب المحلات ولا يُباع موقعك لأي جهة إعلانية خارجية.
+                  </span>
+                </div>
+                <div className="space-y-2.5 border-t border-slate-100 dark:border-slate-800 pt-3">
+                  {[
+                    { key: 'locationConsentGranted', label: 'الموافقة على إذن الموقع الجغرافي' },
+                    { key: 'nearbyAdsEnabled', label: 'استقبال الإعلانات القريبة' },
+                    { key: 'pushEnabled', label: 'تشغيل إشعارات الدفع (Push)' },
+                    { key: 'soundEnabled', label: 'السماح بصوت الإشعارات' },
+                    { key: 'respectDnd', label: 'احترام وضع عدم الإزعاج وساعات الهدوء' },
+                  ].map((item) => {
+                    const k = item.key as keyof UserPrivacyPreferences;
+                    const checked = Boolean(userPrefs[k]);
+                    return (
+                      <label key={item.key} className="flex items-center justify-between gap-3 cursor-pointer">
+                        <span>{item.label}</span>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePref({ [k]: !checked } as Partial<UserPrivacyPreferences>)}
+                          className="accent-teal-700 w-4 h-4"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <div className="font-medium">الفئات الإعلانية المسموح بها</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {categories.map((cat) => {
+                      const active = userPrefs.allowedCategoryIds.includes(cat.id);
+                      return (
+                        <button
+                          type="button"
+                          key={cat.id}
+                          onClick={() => toggleCategory(cat.id)}
+                          className={`px-2.5 py-1 rounded border text-[11px] ${
+                            active
+                              ? 'bg-teal-700 text-white border-teal-700'
+                              : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {cat.nameAr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleDeleteData}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 dark:border-red-900 text-red-700 dark:text-red-400 py-2 font-medium"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    إيقاف الموقع وحذف بياناتي المحلية
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Bottom Nav */}
+          <div className="grid grid-cols-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
+            {[
+              { id: 'offers', label: 'العروض' },
+              { id: 'inbox', label: unreadCount > 0 ? `الإشعارات (${unreadCount})` : 'الإشعارات' },
+              { id: 'map', label: 'الخريطة' },
+              { id: 'saved', label: 'المفضلة' },
+              { id: 'privacy', label: 'الخصوصية' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setPhoneTab(item.id as typeof phoneTab);
+                  setSelectedCampaignId(null);
+                }}
+                className={`py-2.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  phoneTab === item.id
+                    ? 'text-teal-700 dark:text-teal-400 border-t-2 border-teal-700'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Side Privacy & Platform Guarantee Panel */}
+        <div className="lg:col-span-7 space-y-5">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+            <h2 className="text-base font-semibold">ضمانات الخصوصية والربط الحي مع محرك النطاق</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">صندوق إشعارات فوري</div>
+                كل إشعار يُرسل من «مختبر النطاق» يظهر فوراً في تبويب «الإشعارات» داخل هاتف المحاكاة مع عداد غير المقروء وقناة الإرسال.
+              </div>
+              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">لا تتبع دائم أو بيع للبيانات</div>
+                يستخدم التطبيق خدمات النطاق الجغرافي الرسمية فقط دون تخزين مسار حركة المستخدم التفصيلي بصورة دائمة.
+              </div>
+              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">عدم كشف الهوية للتاجر</div>
+                يرى صاحب المحل إحصائيات مجمّعة فقط (إرسال / فتح / حفظ) دون الاطلاع على اسم أو هاتف المستخدم.
+              </div>
+              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">احترام ساعات الهدوء</div>
+                النافذة الحالية: <span className="font-mono">{userPrefs.quietStart} → {userPrefs.quietEnd}</span> · الحد اليومي: <span className="font-mono">{userPrefs.dailyCap}</span> إشعارات.
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+            <h3 className="text-sm font-semibold">سقف الإشعارات وساعات الهدوء</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-500 mb-1">أقصى عدد إشعارات يومياً</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={userPrefs.dailyCap}
+                  onChange={(e) => togglePref({ dailyCap: Math.max(1, Number(e.target.value)) })}
+                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">بداية ساعات الهدوء</label>
+                <input
+                  type="time"
+                  value={userPrefs.quietStart}
+                  onChange={(e) => togglePref({ quietStart: e.target.value })}
+                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">نهاية ساعات الهدوء</label>
+                <input
+                  type="time"
+                  value={userPrefs.quietEnd}
+                  onChange={(e) => togglePref({ quietEnd: e.target.value })}
+                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

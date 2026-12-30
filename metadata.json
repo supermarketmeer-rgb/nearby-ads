@@ -1,0 +1,6 @@
+{
+  "name": "Nearby Ads – الإعلانات القريبة",
+  "description": "منصة إعلانات جغرافية مستقلة تبدأ من مدينة الحلة في محافظة بابل، تضم بوابة أصحاب المحلات، لوحة الإدارة المركزية، تطبيق المستخدم، محرك Geofencing مستقل، ودراسة جدوى اقتصادية مع حزمة تصدير PHP + MySQL وPostgreSQL.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

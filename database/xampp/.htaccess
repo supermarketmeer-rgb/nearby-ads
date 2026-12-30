@@ -1,0 +1,15 @@
+# Protect internal PHP config and logic files from direct browser access on XAMPP Apache
+<IfModule mod_authz_core.c>
+  <FilesMatch "^(config\.php|config\.local\.php|db\.php|auth\.php|geofence_engine\.php|install\.lock)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^api/(.*)$ index.php [QSA,L]
+</IfModule>
+
+Options -Indexes

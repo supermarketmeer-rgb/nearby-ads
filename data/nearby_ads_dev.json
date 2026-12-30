@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "driver": "local",
+    "adminClaimed": true,
+    "lastUpdatedAt": "2026-12-30T18:05:40.068Z"
+  },
+  "governorates": [
+    {
+      "id": 1,
+      "nameAr": "بابل",
+      "nameEn": "Babylon",
+      "code": "IQ-BB",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "nameAr": "بغداد",
+      "nameEn": "Baghdad",
+      "code": "IQ-BG",
+      "isActive": false
+    },
+    {
+      "id": 3,
+      "nameAr": "النجف",
+      "nameEn": "Najaf",
+      "code": "IQ-NA",
+      "isActive": false
+    },
+    {
+      "id": 4,
+      "nameAr": "كربلاء",
+      "nameEn": "Karbala",
+      "code": "IQ-KA",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "nameAr": "البصرة",
+      "nameEn": "Basra",
+      "code": "IQ-BA",
+      "isActive": false
+    },
+    {
+      "id": 6,
+      "nameAr": "نينوى",
+      "nameEn": "Nineveh",
+      "code": "IQ-NI",
+      "isActive": false
+    },
+    {
+      "id": 7,
+      "nameAr": "أربيل",
+      "nameEn": "Erbil",
+      "code": "IQ-AR",
+      "isActive": false
+    },
+    {
+      "id": 8,
+      "nameAr": "السليمانية",
+      "nameEn": "Sulaymaniyah",
+      "code": "IQ-SU",
+      "isActive": false
+    },
+    {
+      "id": 9,
+      "nameAr": "دهوك",
+      "nameEn": "Duhok",
+      "code": "IQ-DA",
+      "isActive": false
+    },
+    {
+      "id": 10,
+      "nameAr": "كركوك",
+      "nameEn": "Kirkuk",
+      "code": "IQ-KI",
+      "isActive": false
+    },
+    {
+      "id": 11,
+      "nameAr": "الأنبار",
+      "nameEn": "Anbar",
+      "code": "IQ-AN",
+      "isActive": false
+    },
+    {
+      "id": 12,
+      "nameAr": "ديالى",
+      "nameEn": "Diyala",
+      "code": "IQ-DI",
+      "isActive": false
+    },
+    {
+      "id": 13,
+      "nameAr": "صلاح الدين",
+      "nameEn": "Saladin",
+      "code": "IQ-SD",
+      "isActive": false
+    },
+    {
+      "id": 14,
+      "nameAr": "واسط",
+      "nameEn": "Wasit",
+      "code": "IQ-WA",
+      "isActive": false
+    },
+    {
+      "id": 15,
+      "nameAr": "القادسية",
+      "nameEn": "Al-Qadisiyyah",
+      "code": "IQ-QA",
+      "isActive": false
+    },
+    {
+      "id": 16,
+      "nameAr": "ذي قار",
+      "nameEn": "Dhi Qar",
+      "code": "IQ-DQ",
+      "isActive": false
+    },
+    {
+      "id": 17,
+      "nameAr": "المثنى",
+      "nameEn": "Al-Muthanna",
+      "code": "IQ-MU",
+      "isActive": false
+    },
+    {
+      "id": 18,
+      "nameAr": "ميسان",
+      "nameEn": "Maysan",
+      "code": "IQ-MA",
+      "isActive": false
+    }
+  ],
+  "cities": [
+    {
+      "id": 1,
+      "governorateId": 1,
+      "nameAr": "الحلة",
+      "nameEn": "Al-Hillah",
+      "centerLat": 32.4822,
+      "centerLng": 44.4328,
+      "defaultZoom": 15,
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "governorateId": 1,
+      "nameAr": "المسيب",
+      "nameEn": "Al-Musayyib",
+      "centerLat": 32.7789,
+      "centerLng": 44.2901,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 3,
+      "governorateId": 1,
+      "nameAr": "المحاويل",
+      "nameEn": "Al-Mahawil",
+      "centerLat": 32.6584,
+      "centerLng": 44.4063,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 4,
+      "governorateId": 1,
+      "nameAr": "الهاشمية",
+      "nameEn": "Al-Hashimiyah",
+      "centerLat": 32.3698,
+      "centerLng": 44.6562,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 5,
+      "governorateId": 2,
+      "nameAr": "الكرادة",
+      "nameEn": "Karrada",
+      "centerLat": 33.3062,
+      "centerLng": 44.4264,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 6,
+      "governorateId": 2,
+      "nameAr": "المنصور",
+      "nameEn": "Al-Mansour",
+      "centerLat": 33.3152,
+      "centerLng": 44.3422,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 7,
+      "governorateId": 2,
+      "nameAr": "الأعظمية",
+      "nameEn": "Al-Adhamiyah",
+      "centerLat": 33.3717,
+      "centerLng": 44.3578,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 8,
+      "governorateId": 2,
+      "nameAr": "زيونة",
+      "nameEn": "Zayouna",
+      "centerLat": 33.3266,
+      "centerLng": 44.4562,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 9,
+      "governorateId": 3,
+      "nameAr": "النجف الأشرف",
+      "nameEn": "Najaf",
+      "centerLat": 31.9996,
+      "centerLng": 44.3267,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 10,
+      "governorateId": 3,
+      "nameAr": "الكوفة",
+      "nameEn": "Al-Kufa",
+      "centerLat": 32.0297,
+      "centerLng": 44.4008,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 11,
+      "governorateId": 4,
+      "nameAr": "كربلاء",
+      "nameEn": "Karbala",
+      "centerLat": 32.616,
+      "centerLng": 44.0249,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 12,
+      "governorateId": 4,
+      "nameAr": "الهندية",
+      "nameEn": "Al-Hindiya",
+      "centerLat": 32.5467,
+      "centerLng": 44.2278,
+      "defaultZoom": 14,
+      "isActive": true
+    },
+    {
+      "id": 13,
+      "governorateId": 5,
+      "nameAr": "البصرة",
+      "nameEn": "Basra",
+      "centerLat": 30.5085,
+      "centerLng": 47.7804,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 14,
+      "governorateId": 5,
+      "nameAr": "الزبير",
+      "nameEn": "Al-Zubair",
+      "centerLat": 30.3897,
+      "centerLng": 47.7018,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 15,
+      "governorateId": 6,
+      "nameAr": "الموصل",
+      "nameEn": "Mosul",
+      "centerLat": 36.3489,
+      "centerLng": 43.1577,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 16,
+      "governorateId": 7,
+      "nameAr": "أربيل",
+      "nameEn": "Erbil",
+      "centerLat": 36.1911,
+      "centerLng": 44.0092,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 17,
+      "governorateId": 8,
+      "nameAr": "السليمانية",
+      "nameEn": "Sulaymaniyah",
+      "centerLat": 35.565,
+      "centerLng": 45.4329,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 18,
+      "governorateId": 9,
+      "nameAr": "دهوك",
+      "nameEn": "Duhok",
+      "centerLat": 36.8679,
+      "centerLng": 42.9489,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 19,
+      "governorateId": 10,
+      "nameAr": "كركوك",
+      "nameEn": "Kirkuk",
+      "centerLat": 35.4681,
+      "centerLng": 44.3922,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 20,
+      "governorateId": 11,
+      "nameAr": "الرمادي",
+      "nameEn": "Ramadi",
+      "centerLat": 33.4258,
+      "centerLng": 43.2992,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 21,
+      "governorateId": 11,
+      "nameAr": "الفلوجة",
+      "nameEn": "Fallujah",
+      "centerLat": 33.3491,
+      "centerLng": 43.786,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 22,
+      "governorateId": 12,
+      "nameAr": "بعقوبة",
+      "nameEn": "Baqubah",
+      "centerLat": 33.754,
+      "centerLng": 44.6052,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 23,
+      "governorateId": 13,
+      "nameAr": "تكريت",
+      "nameEn": "Tikrit",
+      "centerLat": 34.6158,
+      "centerLng": 43.6786,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 24,
+      "governorateId": 14,
+      "nameAr": "الكوت",
+      "nameEn": "Kut",
+      "centerLat": 32.5128,
+      "centerLng": 45.8182,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 25,
+      "governorateId": 15,
+      "nameAr": "الديوانية",
+      "nameEn": "Diwaniyah",
+      "centerLat": 31.9929,
+      "centerLng": 44.9255,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 26,
+      "governorateId": 16,
+      "nameAr": "الناصرية",
+      "nameEn": "Nasiriyah",
+      "centerLat": 31.058,
+      "centerLng": 46.2573,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 27,
+      "governorateId": 17,
+      "nameAr": "السماوة",
+      "nameEn": "Samawah",
+      "centerLat": 31.332,
+      "centerLng": 45.2944,
+      "defaultZoom": 14,
+      "isActive": false
+    },
+    {
+      "id": 28,
+      "governorateId": 18,
+      "nameAr": "العمارة",
+      "nameEn": "Amarah",
+      "centerLat": 31.8359,
+      "centerLng": 47.1448,
+      "defaultZoom": 14,
+      "isActive": false
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "nameAr": "مطاعم ومأكولات",
+      "nameEn": "Restaurants",
+      "slug": "restaurants",
+      "isActive": true,
+      "sortOrder": 1
+    },
+    {
+      "id": 2,
+      "nameAr": "أزياء وملابس",
+      "nameEn": "Fashion & Apparel",
+      "slug": "fashion",
+      "isActive": true,
+      "sortOrder": 2
+    },
+    {
+      "id": 3,
+      "nameAr": "صيدليات وعناية",
+      "nameEn": "Pharmacies & Care",
+      "slug": "pharmacies",
+      "isActive": true,
+      "sortOrder": 3
+    },
+    {
+      "id": 4,
+      "nameAr": "مواد غذائية",
+      "nameEn": "Groceries",
+      "slug": "groceries",
+      "isActive": true,
+      "sortOrder": 4
+    },
+    {
+      "id": 5,
+      "nameAr": "مقاهي ومخابز",
+      "nameEn": "Cafes & Bakeries",
+      "slug": "cafes",
+      "isActive": true,
+      "sortOrder": 5
+    },
+    {
+      "id": 6,
+      "nameAr": "مراكز تجارية",
+      "nameEn": "Shopping Centers",
+      "slug": "malls",
+      "isActive": true,
+      "sortOrder": 6
+    }
+  ],
+  "plans": [
+    {
+      "id": 4,
+      "code": "free_trial",
+      "nameAr": "الباقة المجانية التجريبية",
+      "nameEn": "Free Trial Plan",
+      "priceIqd": 0,
+      "currency": "IQD",
+      "billingCycleDays": 30,
+      "maxActiveCampaigns": 1,
+      "maxRadiusMeters": 500,
+      "maxBranches": 1,
+      "priorityWeight": 1,
+      "schedulingEnabled": false,
+      "detailedReports": false,
+      "oneTimeOnly": true,
+      "isActive": true
+    },
+    {
+      "id": 1,
+      "code": "basic",
+      "nameAr": "الباقة الأساسية",
+      "nameEn": "Basic Plan",
+      "priceIqd": 25000,
+      "currency": "IQD",
+      "billingCycleDays": 30,
+      "maxActiveCampaigns": 1,
+      "maxRadiusMeters": 500,
+      "maxBranches": 1,
+      "priorityWeight": 1,
+      "schedulingEnabled": false,
+      "detailedReports": false,
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "code": "pro",
+      "nameAr": "الباقة الاحترافية",
+      "nameEn": "Professional Plan",
+      "priceIqd": 50000,
+      "currency": "IQD",
+      "billingCycleDays": 30,
+      "maxActiveCampaigns": 5,
+      "maxRadiusMeters": 1000,
+      "maxBranches": 2,
+      "priorityWeight": 2,
+      "schedulingEnabled": true,
+      "detailedReports": true,
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "code": "business",
+      "nameAr": "باقة الأعمال",
+      "nameEn": "Business Plan",
+      "priceIqd": 75000,
+      "currency": "IQD",
+      "billingCycleDays": 30,
+      "maxActiveCampaigns": 20,
+      "maxRadiusMeters": 2000,
+      "maxBranches": 10,
+      "priorityWeight": 3,
+      "schedulingEnabled": true,
+      "detailedReports": true,
+      "isActive": true
+    }
+  ],
+  "coupons": [
+    {
+      "id": 1,
+      "code": "HILLA2026",
+      "discountPercent": 20,
+      "maxUses": 100,
+      "usedCount": 14,
+      "expiresAt": "2027-03-28",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "code": "LAUNCH15",
+      "discountPercent": 15,
+      "maxUses": 50,
+      "usedCount": 8,
+      "expiresAt": "2027-02-26",
+      "isActive": true
+    }
+  ],
+  "users": [
+    {
+      "fullName": "admin",
+      "email": "admin@nearbyads.iq",
+      "passwordHash": "scrypt$04a51231c08904d34adaf2a7024476cf$a136f2cfc24b328f242c52aedb5edd23e9ce13e1a6ab12ca8f91304a54563dbec15cda222efb7f555a5102821adc84905249e40fb6255d1f1d32e86dab5e7361",
+      "role": "super_admin",
+      "mfaEnabled": true,
+      "permissions": [
+        "stores.approve",
+        "campaigns.approve",
+        "finance.manage",
+        "settings.edit",
+        "audit.view",
+        "users.manage"
+      ],
+      "isActive": true,
+      "id": 1,
+      "createdAt": "2026-12-28T17:47:51.876Z"
+    },
+    {
+      "fullName": "تاجر اختبار العزل",
+      "email": "smoke_merchant_1798482152839@nearbyads.iq",
+      "passwordHash": "scrypt$31b268014683d101d2051cce47b8bbd3$86e315f7e0fa78cfd654c52ebe08e34c38621703b41bc873c6145b9c4c34e944e00f3f159679cca9b76cc88900834781a0eea5138cb7cc4fdf0dadf430917688",
+      "role": "merchant",
+      "merchantId": 106,
+      "isActive": true,
+      "id": 2,
+      "createdAt": "2026-12-28T18:22:32.967Z"
+    },
+    {
+      "fullName": "علي العطار",
+      "email": "supermarketmeer@gmail.com",
+      "phone": "07810909577",
+      "passwordHash": "scrypt$02cae93d2703437f4b85e73cf68471f0$2b0ad8b319aa7caea73097f659e676575712e3c00117674d4c766f35411951949796ec42725dba9ee8d73ff7c057112fc460d313cd1a087321099a486c61bc9e",
+      "role": "merchant",
+      "merchantId": 107,
+      "isActive": true,
+      "id": 5,
+      "createdAt": "2026-12-28T19:33:42.929Z"
+    },
+    {
+      "fullName": "مصطفى المير",
+      "email": "mustafameer@gmail.com",
+      "phone": "07810909577",
+      "passwordHash": "scrypt$9ee7c367864e4487f67a6359e528eee0$f296252a940bfb84b5b8cc78af1f3c043d6374e33c2592ace2eb6ae7bb351a66ba5dffb9460c6fe078434929ccd5efb5df38bd876e84790793e616e7e6595f5b",
+      "role": "merchant",
+      "merchantId": 108,
+      "isActive": true,
+      "id": 6,
+      "createdAt": "2026-12-29T18:35:40.150Z"
+    },
+    {
+      "fullName": "مصطفى علي خنياب",
+      "email": "m_07888993011@nearbyads.local",
+      "phone": "07888993011",
+      "passwordHash": "scrypt$6d709961c57bff88374043df815e78d9$efc9766acb66d7d7b16cf8d49e108077a033b367a13231eebc0d6ee010bbeeee1b578214f823d3e5a9005e857be59a00fbe2ea2b2c0d0c603a0ce3ceea8b6a0b",
+      "role": "merchant",
+      "merchantId": 109,
+      "isActive": true,
+      "id": 7,
+      "createdAt": "2026-12-30T18:00:24.482Z"
+    }
+  ],
+  "privacyPrefs": [
+    {
+      "userId": 0,
+      "locationConsentGranted": true,
+      "backgroundAllowed": true,
+      "nearbyAdsEnabled": true,
+      "pushEnabled": true,
+      "soundEnabled": true,
+      "respectDnd": true,
+      "dailyCap": 6,
+      "quietStart": "23:30",
+      "quietEnd": "07:30",
+      "allowedCategoryIds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "savedCampaignIds": [
+        1
+      ],
+      "updatedAt": "2026-12-28T17:30:07.314Z"
+    }
+  ],
+  "stores": [],
+  "campaigns": [],
+  "subscriptions": [
+    {
+      "id": 1,
+      "merchantId": 101,
+      "planId": 3,
+      "status": "active",
+      "startsAt": "2026-12-13T17:30:07.314Z",
+      "endsAt": "2027-01-12T17:30:07.314Z",
+      "autoRenew": true,
+      "couponCode": "HILLA2026",
+      "discountIqd": 30000
+    },
+    {
+      "id": 2,
+      "merchantId": 102,
+      "planId": 2,
+      "status": "active",
+      "startsAt": "2026-12-16T17:30:07.314Z",
+      "endsAt": "2027-01-15T17:30:07.314Z",
+      "autoRenew": false,
+      "discountIqd": 0
+    },
+    {
+      "id": 3,
+      "merchantId": 103,
+      "planId": 2,
+      "status": "past_due",
+      "startsAt": "2026-11-24T17:30:07.314Z",
+      "endsAt": "2026-12-24T17:30:07.314Z",
+      "autoRenew": false,
+      "discountIqd": 0
+    },
+    {
+      "id": 4,
+      "merchantId": 104,
+      "planId": 1,
+      "status": "active",
+      "startsAt": "2026-12-23T17:30:07.314Z",
+      "endsAt": "2027-01-22T17:30:07.314Z",
+      "autoRenew": true,
+      "discountIqd": 0
+    },
+    {
+      "merchantId": 107,
+      "planId": 1,
+      "status": "active",
+      "startsAt": "2026-12-28T20:11:22.191Z",
+      "endsAt": "2027-01-27T20:11:22.191Z",
+      "autoRenew": false,
+      "discountIqd": 0,
+      "id": 5
+    }
+  ],
+  "invoices": [
+    {
+      "id": 1,
+      "invoiceNumber": "INV-BB-2026-001",
+      "merchantId": 101,
+      "merchantNameAr": "مطعم النخيل",
+      "planId": 3,
+      "planNameAr": "باقة الأعمال",
+      "subtotalIqd": 150000,
+      "discountIqd": 30000,
+      "totalIqd": 120000,
+      "currency": "IQD",
+      "status": "paid",
+      "dueDate": "2026-12-14",
+      "paidAt": "2026-12-13T17:30:07.314Z",
+      "createdAt": "2026-12-13T17:30:07.314Z"
+    },
+    {
+      "id": 2,
+      "invoiceNumber": "INV-BB-2026-002",
+      "merchantId": 102,
+      "merchantNameAr": "بوتيك بابل للأزياء",
+      "planId": 2,
+      "planNameAr": "الباقة الاحترافية",
+      "subtotalIqd": 75000,
+      "discountIqd": 0,
+      "totalIqd": 75000,
+      "currency": "IQD",
+      "status": "paid",
+      "dueDate": "2026-12-18",
+      "paidAt": "2026-12-17T17:30:07.314Z",
+      "createdAt": "2026-12-16T17:30:07.314Z"
+    },
+    {
+      "id": 3,
+      "invoiceNumber": "INV-BB-2026-003",
+      "merchantId": 103,
+      "merchantNameAr": "صيدلية الرافدين الحديثة",
+      "planId": 2,
+      "planNameAr": "الباقة الاحترافية",
+      "subtotalIqd": 75000,
+      "discountIqd": 0,
+      "totalIqd": 75000,
+      "currency": "IQD",
+      "status": "overdue",
+      "dueDate": "2026-12-24",
+      "createdAt": "2026-12-14T17:30:07.314Z"
+    },
+    {
+      "id": 4,
+      "invoiceNumber": "INV-BB-2026-004",
+      "merchantId": 104,
+      "merchantNameAr": "أسواق الفرات الغذائية",
+      "planId": 1,
+      "planNameAr": "الباقة الأساسية",
+      "subtotalIqd": 35000,
+      "discountIqd": 0,
+      "totalIqd": 35000,
+      "currency": "IQD",
+      "status": "pending",
+      "dueDate": "2027-01-02",
+      "createdAt": "2026-12-26T17:30:07.314Z"
+    },
+    {
+      "invoiceNumber": "INV-BB-2026-676",
+      "merchantId": 107,
+      "merchantNameAr": "مطعم جوان",
+      "planId": 1,
+      "planNameAr": "الباقة الأساسية",
+      "subtotalIqd": 35000,
+      "discountIqd": 0,
+      "totalIqd": 35000,
+      "currency": "IQD",
+      "status": "pending",
+      "dueDate": "2027-01-04",
+      "id": 5,
+      "createdAt": "2026-12-28T20:11:22.207Z"
+    }
+  ],
+  "payments": [
+    {
+      "id": 1,
+      "invoiceId": 1,
+      "merchantId": 101,
+      "gateway": "zaincash",
+      "gatewayTxRef": "ZC-BB-9910482",
+      "amountIqd": 120000,
+      "currency": "IQD",
+      "status": "verified",
+      "verifiedAt": "2026-12-13T17:30:07.314Z",
+      "createdAt": "2026-12-13T17:30:07.314Z"
+    },
+    {
+      "id": 2,
+      "invoiceId": 2,
+      "merchantId": 102,
+      "gateway": "qicard",
+      "gatewayTxRef": "QI-BB-4402198",
+      "amountIqd": 75000,
+      "currency": "IQD",
+      "status": "verified",
+      "verifiedAt": "2026-12-17T17:30:07.314Z",
+      "createdAt": "2026-12-17T17:30:07.314Z"
+    }
+  ],
+  "notificationEvents": [
+    {
+      "id": 1,
+      "userId": 0,
+      "campaignId": 1,
+      "storeId": 1,
+      "storeNameAr": "مطعم النخيل",
+      "distanceMeters": 62,
+      "channel": "fcm",
+      "deliveryStatus": "opened",
+      "createdAt": "2026-12-26T17:30:07.314Z"
+    },
+    {
+      "id": 2,
+      "userId": 0,
+      "campaignId": 2,
+      "storeId": 2,
+      "storeNameAr": "بوتيك بابل للأزياء",
+      "distanceMeters": 144,
+      "channel": "apns",
+      "deliveryStatus": "delivered",
+      "createdAt": "2026-12-27T17:30:07.314Z"
+    }
+  ],
+  "complaints": [
+    {
+      "id": 1,
+      "reporterName": "مستخدم مجهول (حماية الخصوصية)",
+      "campaignId": 2,
+      "storeNameAr": "بوتيك بابل للأزياء",
+      "reasonCategory": "اختلاف تفاصيل الخصم",
+      "details": "الخصم المعلن 15% يقتصر على أصناف محددة داخل المحل، يرجى توضيح الشرط في العبارة الإعلانية.",
+      "status": "open",
+      "createdAt": "2026-12-27T17:30:07.314Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "6",
+      "summary": "حذف المتجر (مطعم جوان) والحملات المرتبطة به.",
+      "id": 45,
+      "createdAt": "2026-12-30T18:05:40.068Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "7",
+      "summary": "حذف المتجر (مطعم المير) والحملات المرتبطة به.",
+      "id": 44,
+      "createdAt": "2026-12-30T18:05:37.494Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "campaign.deleted",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "حذف الحملة (وجبات غربية مميزة في مطعم المير).",
+      "id": 43,
+      "createdAt": "2026-12-30T18:05:35.319Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "plan.updated",
+      "entityType": "subscription_plan",
+      "entityId": "4",
+      "summary": "تعديل باقة الباقة المجانية التجريبية: 0 د.ع / 30 يوم (1 حملات، 500م).",
+      "id": 42,
+      "createdAt": "2026-12-30T18:04:43.110Z"
+    },
+    {
+      "actorEmail": "m_07888993011@nearbyads.local",
+      "actorRole": "merchant",
+      "actionType": "user.registered",
+      "entityType": "user",
+      "entityId": "7",
+      "summary": "تسجيل حساب جديد بدور صاحب محل.",
+      "id": 41,
+      "createdAt": "2026-12-30T18:00:24.491Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "plan.updated",
+      "entityType": "subscription_plan",
+      "entityId": "3",
+      "summary": "تعديل تسعيرة وحدود باقة باقة الأعمال إلى 75.000 د.ع.",
+      "id": 40,
+      "createdAt": "2026-12-30T17:51:33.351Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "plan.updated",
+      "entityType": "subscription_plan",
+      "entityId": "2",
+      "summary": "تعديل تسعيرة وحدود باقة الباقة الاحترافية إلى 50.000 د.ع.",
+      "id": 39,
+      "createdAt": "2026-12-30T17:51:07.743Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "plan.updated",
+      "entityType": "subscription_plan",
+      "entityId": "1",
+      "summary": "تعديل تسعيرة وحدود باقة الباقة الأساسية إلى 25.000 د.ع.",
+      "id": 38,
+      "createdAt": "2026-12-30T17:50:43.554Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "campaign.updated",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "تعديل تفاصيل الحملة (وجبات غربية مميزة في مطعم المير).",
+      "id": 37,
+      "createdAt": "2026-12-29T19:17:57.147Z"
+    },
+    {
+      "actorEmail": "workspace-operator@nearbyads.iq",
+      "actorRole": "operator",
+      "actionType": "campaign.active",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "تغيير حالة الحملة (وجبات غربية مميزة في مطعم المير) إلى active.",
+      "id": 36,
+      "createdAt": "2026-12-29T19:14:51.108Z"
+    },
+    {
+      "actorEmail": "workspace-operator@nearbyads.iq",
+      "actorRole": "operator",
+      "actionType": "campaign.paused",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "تغيير حالة الحملة (وجبات غربية مميزة في مطعم المير) إلى paused.",
+      "id": 35,
+      "createdAt": "2026-12-29T19:14:05.204Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "campaign.active",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "تغيير حالة الحملة (وجبات غربية مميزة في مطعم المير) إلى active.",
+      "id": 34,
+      "createdAt": "2026-12-29T18:58:41.132Z"
+    },
+    {
+      "actorEmail": "mustafameer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "campaign.created",
+      "entityType": "campaign",
+      "entityId": "6",
+      "summary": "إنشاء حملة (وجبات غربية مميزة في مطعم المير) للمتجر مطعم المير بنطاق 200م.",
+      "id": 33,
+      "createdAt": "2026-12-29T18:57:55.363Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "1",
+      "summary": "حذف المتجر (مطعم النخيل) والحملات المرتبطة به.",
+      "id": 32,
+      "createdAt": "2026-12-29T18:48:49.335Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "2",
+      "summary": "حذف المتجر (بوتيك بابل للأزياء) والحملات المرتبطة به.",
+      "id": 31,
+      "createdAt": "2026-12-29T18:48:46.800Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "3",
+      "summary": "حذف المتجر (صيدلية الرافدين الحديثة) والحملات المرتبطة به.",
+      "id": 30,
+      "createdAt": "2026-12-29T18:48:45.054Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "4",
+      "summary": "حذف المتجر (أسواق الفرات الغذائية) والحملات المرتبطة به.",
+      "id": 29,
+      "createdAt": "2026-12-29T18:48:42.520Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.approved",
+      "entityType": "store",
+      "entityId": "7",
+      "summary": "تغيير حالة المتجر (مطعم المير) إلى approved.",
+      "id": 28,
+      "createdAt": "2026-12-29T18:47:50.125Z"
+    },
+    {
+      "actorEmail": "mustafameer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "store.created",
+      "entityType": "store",
+      "entityId": "7",
+      "summary": "تسجيل محل جديد (مطعم المير) بانتظار المراجعة.",
+      "id": 27,
+      "createdAt": "2026-12-29T18:39:56.427Z"
+    },
+    {
+      "actorEmail": "mustafameer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "user.registered",
+      "entityType": "user",
+      "entityId": "6",
+      "summary": "تسجيل حساب جديد بدور صاحب محل.",
+      "id": 26,
+      "createdAt": "2026-12-29T18:35:40.155Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "city.updated",
+      "entityType": "city",
+      "entityId": "12",
+      "summary": "تفعيل مدينة الهندية.",
+      "id": 25,
+      "createdAt": "2026-12-29T18:32:48.189Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "تفعيل محافظة كربلاء.",
+      "id": 24,
+      "createdAt": "2026-12-29T18:32:34.948Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "إيقاف محافظة كربلاء.",
+      "id": 23,
+      "createdAt": "2026-12-29T18:32:32.444Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "تفعيل محافظة كربلاء.",
+      "id": 22,
+      "createdAt": "2026-12-29T18:32:32.193Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "إيقاف محافظة كربلاء.",
+      "id": 21,
+      "createdAt": "2026-12-29T18:31:56.137Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "تفعيل محافظة كربلاء.",
+      "id": 20,
+      "createdAt": "2026-12-29T18:31:55.911Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "إيقاف محافظة كربلاء.",
+      "id": 19,
+      "createdAt": "2026-12-29T18:31:54.271Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "governorate.updated",
+      "entityType": "governorate",
+      "entityId": "4",
+      "summary": "تفعيل محافظة كربلاء.",
+      "id": 18,
+      "createdAt": "2026-12-29T18:31:54.020Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "city.updated",
+      "entityType": "city",
+      "entityId": "11",
+      "summary": "إيقاف مدينة كربلاء.",
+      "id": 17,
+      "createdAt": "2026-12-29T18:31:47.675Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "city.updated",
+      "entityType": "city",
+      "entityId": "11",
+      "summary": "تفعيل مدينة كربلاء.",
+      "id": 16,
+      "createdAt": "2026-12-29T18:31:47.442Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "city.updated",
+      "entityType": "city",
+      "entityId": "12",
+      "summary": "إيقاف مدينة الهندية.",
+      "id": 15,
+      "createdAt": "2026-12-29T18:31:40.341Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "city.updated",
+      "entityType": "city",
+      "entityId": "12",
+      "summary": "تفعيل مدينة الهندية.",
+      "id": 14,
+      "createdAt": "2026-12-29T18:31:40.069Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.deleted",
+      "entityType": "store",
+      "entityId": "5",
+      "summary": "حذف المتجر (محمصة ومقهى الحلة المختص) والحملات المرتبطة به.",
+      "id": 13,
+      "createdAt": "2026-12-29T18:24:01.409Z"
+    },
+    {
+      "actorEmail": "supermarketmeer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "invoice.created",
+      "entityType": "invoice",
+      "entityId": "5",
+      "summary": "إصدار فاتورة معلقة INV-BB-2026-676 بمبلغ 35.000 د.ع (بانتظار تحقق بوابة الدفع).",
+      "id": 12,
+      "createdAt": "2026-12-28T20:11:22.309Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "store.approved",
+      "entityType": "store",
+      "entityId": "6",
+      "summary": "تغيير حالة المتجر (مطعم جوان) إلى approved.",
+      "id": 11,
+      "createdAt": "2026-12-28T19:38:55.093Z"
+    },
+    {
+      "actorEmail": "supermarketmeer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "store.created",
+      "entityType": "store",
+      "entityId": "6",
+      "summary": "تسجيل محل جديد (مطعم جوان) بانتظار المراجعة.",
+      "id": 10,
+      "createdAt": "2026-12-28T19:38:00.711Z"
+    },
+    {
+      "actorEmail": "supermarketmeer@gmail.com",
+      "actorRole": "merchant",
+      "actionType": "user.registered",
+      "entityType": "user",
+      "entityId": "5",
+      "summary": "تسجيل حساب جديد بدور صاحب محل.",
+      "id": 9,
+      "createdAt": "2026-12-28T19:33:42.947Z"
+    },
+    {
+      "actorEmail": "smoke_merchant_1798482152839@nearbyads.iq",
+      "actorRole": "merchant",
+      "actionType": "user.registered",
+      "entityType": "user",
+      "entityId": "2",
+      "summary": "تسجيل حساب جديد بدور صاحب محل.",
+      "id": 6,
+      "createdAt": "2026-12-28T18:22:32.968Z"
+    },
+    {
+      "actorEmail": "workspace-operator@nearbyads.iq",
+      "actorRole": "operator",
+      "actionType": "branch.deleted",
+      "entityType": "store_branch",
+      "entityId": "1",
+      "summary": "حذف الفرع (فرع اختبار مؤقت).",
+      "id": 5,
+      "createdAt": "2026-12-28T18:17:22.860Z"
+    },
+    {
+      "actorEmail": "workspace-operator@nearbyads.iq",
+      "actorRole": "operator",
+      "actionType": "branch.created",
+      "entityType": "store_branch",
+      "entityId": "1",
+      "summary": "إضافة فرع جديد (فرع اختبار مؤقت) للمتجر مطعم النخيل (2/10).",
+      "id": 4,
+      "createdAt": "2026-12-28T18:17:22.854Z"
+    },
+    {
+      "actorEmail": "workspace-operator@nearbyads.iq",
+      "actorRole": "operator",
+      "actionType": "promo.redeemed",
+      "entityType": "campaign",
+      "entityId": "1",
+      "summary": "التحقق من واسترداد قسيمة NAKHEEL20 (خصم 20%) لدى مطعم النخيل.",
+      "id": 3,
+      "createdAt": "2026-12-28T18:09:09.392Z"
+    },
+    {
+      "actorEmail": "admin@nearbyads.iq",
+      "actorRole": "super_admin",
+      "actionType": "admin.claimed",
+      "entityType": "user",
+      "entityId": "1",
+      "summary": "إنشاء وتفعيل حساب Super Admin الأول بنجاح.",
+      "id": 2,
+      "createdAt": "2026-12-28T17:47:51.880Z"
+    },
+    {
+      "id": 1,
+      "actorEmail": "system@nearbyads.iq",
+      "actorRole": "system",
+      "actionType": "seed.initialized",
+      "entityType": "city",
+      "entityId": "1",
+      "summary": "تهيئة بيئة التطوير التجريبية لمدينة الحلة في محافظة بابل (وضع local مؤقت بدون Cloud SQL).",
+      "createdAt": "2026-12-28T17:30:07.314Z"
+    }
+  ],
+  "settings": {
+    "defaultCurrency": "IQD",
+    "pilotCityId": 1,
+    "defaultUserDailyCap": 6,
+    "defaultCooldownMinutes": 240,
+    "minIosRecommendedRadius": 200,
+    "defaultHysteresisMeters": 20,
+    "retainRawLocationLogs": false,
+    "operatingExpensesMonthlyIqd": 650000
+  },
+  "nextIds": {
+    "cities": 29,
+    "categories": 7,
+    "coupons": 3,
+    "users": 8,
+    "stores": 8,
+    "campaigns": 7,
+    "subscriptions": 6,
+    "invoices": 6,
+    "payments": 3,
+    "notificationEvents": 3,
+    "complaints": 2,
+    "auditLogs": 46,
+    "promoRedemptions": 2,
+    "branches": 2,
+    "reviews": 2,
+    "loyaltyCards": 1,
+    "walletTransactions": 1
+  },
+  "promoRedemptions": [
+    {
+      "campaignId": 1,
+      "storeId": 1,
+      "storeNameAr": "مطعم النخيل",
+      "campaignNameAr": "حملة غداء وعشاء النخيل",
+      "promoCode": "NAKHEEL20",
+      "token": "NEARBY:1:NAKHEEL20",
+      "discountText": "خصم 20%",
+      "customerRef": "TEST-101",
+      "note": "اختبار آلي",
+      "id": 1,
+      "redeemedAt": "2026-12-28T18:09:09.391Z"
+    }
+  ],
+  "branches": [],
+  "reviews": [],
+  "loyaltyCards": [],
+  "walletTransactions": []
+}
