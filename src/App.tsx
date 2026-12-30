@@ -57,13 +57,18 @@ export default function App() {
     currentUser?.role === 'merchant' ||
     currentUser?.role === 'cashier';
 
+  const isPublicCustomerApp = route.view === 'workspace' && route.workspace === 'mobile';
+  const requiresUnifiedAuth = !currentUser && !isPublicCustomerApp;
+
   const active: WorkspaceKey = isMerchantScoped
     ? 'merchant'
     : route.view === 'workspace'
       ? route.workspace
       : 'merchant';
-  const isAuthPage = route.view === 'merchant-auth';
-  const showWorkspaceNav = !isAuthPage && !isMerchantScoped;
+  const isAuthPage = route.view === 'merchant-auth' || requiresUnifiedAuth;
+  const authMode: 'login' | 'register' =
+    route.view === 'merchant-auth' ? route.mode : 'login';
+  const showWorkspaceNav = !isAuthPage && !isMerchantScoped && Boolean(currentUser);
 
   useEffect(() => {
     if (isMerchantScoped && route.view === 'workspace' && route.workspace !== 'merchant') {
@@ -171,13 +176,18 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-6 sm:py-8">
-        {route.view === 'merchant-auth' ? (
+        {isAuthPage ? (
           <MerchantAuthPage
-            mode={route.mode}
+            mode={authMode}
             currentUser={currentUser}
             onAuthSuccess={async (user) => {
               setCurrentUser(user);
               await refresh();
+              const isAdminRole =
+                user.role === 'super_admin' ||
+                user.role === 'moderator' ||
+                user.role === 'finance_admin';
+              navigate(isAdminRole ? ROUTES.admin : ROUTES.merchant);
             }}
             onNavigate={navigate}
             onNotify={notify}

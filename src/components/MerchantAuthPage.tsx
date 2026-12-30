@@ -64,14 +64,13 @@ export function MerchantAuthPage({
 
       setAuthToken(res.token);
       setPassword('');
-      await onAuthSuccess(res.user);
       onNotify(
         mode === 'login'
-          ? `مرحباً ${res.user.fullName}. تم تفعيل عزل المتاجر وفق صلاحيات حسابك.`
+          ? `مرحباً ${res.user.fullName}. تم تسجيل الدخول بنجاح.`
           : 'تم إنشاء حساب التاجر بنجاح. يمكنك الآن تسجيل أول محل تجاري لك.',
         'success'
       );
-      onNavigate(ROUTES.merchant);
+      await onAuthSuccess(res.user);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'تعذر إتمام العملية.', 'error');
     } finally {
@@ -81,20 +80,31 @@ export function MerchantAuthPage({
 
   return (
     <div className="mx-auto max-w-4xl py-4 sm:py-8 space-y-6">
-      {/* Top breadcrumb / return */}
+      {/* Top badge */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate(ROUTES.merchant)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
-        >
-          <ArrowRight className="w-4 h-4" />
-          <span>{APP_MODE === 'merchant-only' ? 'الذهاب إلى لوحة التاجر' : 'العودة إلى بوابة أصحاب المحلات'}</span>
-        </button>
+        {currentUser ? (
+          <button
+            type="button"
+            onClick={() => onNavigate(ROUTES.merchant)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>{APP_MODE === 'merchant-only' ? 'الذهاب إلى لوحة التاجر' : 'العودة إلى لوحة التحكم'}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onNavigate(ROUTES.mobile)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>تصفح العروض كتطبيق زبون</span>
+          </button>
+        )}
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 px-3 py-1 text-xs font-medium text-teal-800 dark:text-teal-300">
           <Store className="w-3.5 h-3.5" />
-          بوابة تسجيل التجار — Nearby Ads
+          بوابة الدخول الموحدة — Nearby Ads
         </span>
       </div>
 
@@ -131,12 +141,12 @@ export function MerchantAuthPage({
                 ) : (
                   <LogIn className="w-5 h-5 text-teal-700 dark:text-teal-400" />
                 )}
-                <span>{mode === 'register' ? 'طلب تسجيل تاجر جديد' : 'تسجيل دخول صاحب محل'}</span>
+                <span>{mode === 'register' ? 'طلب تسجيل تاجر جديد' : 'تسجيل الدخول الموحد'}</span>
               </h1>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {mode === 'register'
                   ? 'أنشئ حسابك التجاري برقم الهاتف وكلمة المرور فقط.'
-                  : 'أدخل رقم الهاتف أو اسم المستخدم وكلمة المرور للدخول.'}
+                  : 'سجّل الدخول كصاحب محل (رقم الهاتف/الاسم) أو كإدارة مركزية (البريد/الاسم) مع كلمة المرور.'}
               </p>
             </div>
 
