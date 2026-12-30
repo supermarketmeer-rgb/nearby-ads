@@ -16,70 +16,24 @@ interface FeasibilityAndExportLabProps {
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
 }
 
-type ScenarioKey = 'conservative' | 'moderate' | 'optimistic';
-
-const SCENARIO_PRESETS: Record<
-  ScenarioKey,
-  {
-    label: string;
-    merchantsMonth12: number;
-    arpuIqd: number;
-    devCapexIqd: number;
-    monthlyInfraIqd: number;
-    monthlyMaintenanceIqd: number;
-    monthlyMarketingIqd: number;
-    cacUserIqd: number;
-    usersTarget: number;
-  }
-> = {
-  conservative: {
-    label: 'متحفظ',
-    merchantsMonth12: 35,
-    arpuIqd: 55000,
-    devCapexIqd: 22000000,
-    monthlyInfraIqd: 450000,
-    monthlyMaintenanceIqd: 500000,
-    monthlyMarketingIqd: 450000,
-    cacUserIqd: 800,
-    usersTarget: 3500,
-  },
-  moderate: {
-    label: 'متوسط',
-    merchantsMonth12: 85,
-    arpuIqd: 72000,
-    devCapexIqd: 26000000,
-    monthlyInfraIqd: 650000,
-    monthlyMaintenanceIqd: 750000,
-    monthlyMarketingIqd: 800000,
-    cacUserIqd: 650,
-    usersTarget: 12000,
-  },
-  optimistic: {
-    label: 'متفائل',
-    merchantsMonth12: 180,
-    arpuIqd: 90000,
-    devCapexIqd: 32000000,
-    monthlyInfraIqd: 1200000,
-    monthlyMaintenanceIqd: 1100000,
-    monthlyMarketingIqd: 1400000,
-    cacUserIqd: 500,
-    usersTarget: 30000,
-  },
+const EMPTY_PARAMS = {
+  merchantsMonth12: 0,
+  arpuIqd: 0,
+  devCapexIqd: 0,
+  monthlyInfraIqd: 0,
+  monthlyMaintenanceIqd: 0,
+  monthlyMarketingIqd: 0,
+  cacUserIqd: 0,
+  usersTarget: 0,
 };
 
 export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabProps) {
   const [section, setSection] = useState<'feasibility' | 'exports'>('feasibility');
-  const [scenario, setScenario] = useState<ScenarioKey>('moderate');
-  const [params, setParams] = useState(SCENARIO_PRESETS.moderate);
+  const [params, setParams] = useState(EMPTY_PARAMS);
 
   const [exportFiles, setExportFiles] = useState<ExportFileItem[]>([]);
   const [selectedFileId, setSelectedFileId] = useState<string>('xampp-schema');
   const [loadingExports, setLoadingExports] = useState(false);
-
-  const applyScenario = (key: ScenarioKey) => {
-    setScenario(key);
-    setParams(SCENARIO_PRESETS[key]);
-  };
 
   useEffect(() => {
     if (section !== 'exports' || exportFiles.length > 0) return;
@@ -97,19 +51,24 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
   const model = useMemo(() => {
     const fixedMonthlyOpEx =
       params.monthlyInfraIqd + params.monthlyMaintenanceIqd + params.monthlyMarketingIqd;
-    const breakEvenMerchants = Math.ceil(fixedMonthlyOpEx / Math.max(1, params.arpuIqd));
+    const breakEvenMerchants =
+      params.arpuIqd > 0 ? Math.ceil(fixedMonthlyOpEx / params.arpuIqd) : 0;
 
-    let cumulativeProfit = -params.devCapexIqd - params.usersTarget * params.cacUserIqd * 0.25;
+    const totalInitialInvestment = params.devCapexIqd + params.usersTarget * params.cacUserIqd * 0.25;
+    let cumulativeProfit = -totalInitialInvestment;
     let paybackMonth: number | null = null;
 
     const months = Array.from({ length: 18 }, (_, i) => {
       const m = i + 1;
       const ramp = Math.min(1, Math.pow(m / 12, 0.85));
-      const activeMerchants = Math.max(5, Math.round(params.merchantsMonth12 * (m <= 12 ? ramp : 1 + (m - 12) * 0.05)));
+      const activeMerchants = Math.max(
+        0,
+        Math.round(params.merchantsMonth12 * (m <= 12 ? ramp : 1 + (m - 12) * 0.05))
+      );
       const revenue = activeMerchants * params.arpuIqd;
       const net = revenue - fixedMonthlyOpEx;
       cumulativeProfit += net;
-      if (paybackMonth === null && cumulativeProfit >= 0) {
+      if (paybackMonth === null && totalInitialInvestment > 0 && cumulativeProfit >= 0) {
         paybackMonth = m;
       }
       return {
@@ -128,7 +87,7 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
       month12Revenue: m12.الإيرادات,
       month12Net: m12.صافي,
       paybackMonth,
-      totalInitialInvestment: params.devCapexIqd + params.usersTarget * params.cacUserIqd * 0.25,
+      totalInitialInvestment,
       months,
     };
   }, [params]);
@@ -163,7 +122,7 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
             دراسة الجدوى الاقتصادية وحزمة التصدير PHP / MySQL
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            نموذج مالي تقديري قابل للتعديل بالكامل (3 سيناريوهات لمدينة الحلة) بالإضافة إلى ملفات الترحيل المستقلة إلى MySQL 8.0 وPostgreSQL وPHP 8.2.
+            نموذج مالي تقديري قابل للتعديل بالكامل وفق بياناتك الفعلية، بالإضافة إلى ملفات الترحيل المستقلة إلى MySQL 8.0 وPostgreSQL وPHP 8.2.
           </p>
         </div>
 
@@ -192,24 +151,15 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
       {section === 'feasibility' ? (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg w-fit">
-              {(Object.keys(SCENARIO_PRESETS) as ScenarioKey[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => applyScenario(key)}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-md ${
-                    scenario === key
-                      ? 'bg-teal-700 text-white'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                  }`}
-                >
-                  سيناريو {SCENARIO_PRESETS[key].label}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => setParams(EMPTY_PARAMS)}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
+            >
+              تصفير الحقول
+            </button>
             <p className="text-xs text-slate-500">
-              جميع الأرقام تقديرية لأغراض التخطيط المالي ولا تُعد أرباحاً مضمونة.
+              أدخل افتراضاتك المالية الفعلية لحساب نقطة التعادل وفترة الاسترداد.
             </p>
           </div>
 
@@ -244,7 +194,7 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
               <div className="text-xs text-slate-500">فترة استرداد رأس المال</div>
               <div className="mt-2 text-2xl font-semibold font-mono tabular-nums">
-                {model.paybackMonth ? `${model.paybackMonth} شهراً` : '> 18 شهراً'}
+                {model.paybackMonth ? `${model.paybackMonth} شهراً` : '—'}
               </div>
               <div className="mt-1 text-xs text-slate-500">
                 استثمار أولي: {formatIqd(model.totalInitialInvestment)}
@@ -256,14 +206,14 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
             <div className="xl:col-span-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3 text-xs">
               <h2 className="text-sm font-semibold">تعديل الافتراضات المالية (IQD)</h2>
               {[
-                { key: 'merchantsMonth12', label: 'عدد المحلات المشتركة بالشهر 12', step: 5 },
-                { key: 'arpuIqd', label: 'متوسط الاشتراك الشهري لكل محل', step: 5000 },
-                { key: 'devCapexIqd', label: 'تكلفة تطوير التطبيقين والبوابات', step: 1000000 },
-                { key: 'monthlyInfraIqd', label: 'تكلفة الخوادم والخرائط شهرياً', step: 50000 },
-                { key: 'monthlyMaintenanceIqd', label: 'تكلفة الصيانة والتحديثات شهرياً', step: 50000 },
-                { key: 'monthlyMarketingIqd', label: 'ميزانية التسويق في الحلة شهرياً', step: 100000 },
-                { key: 'cacUserIqd', label: 'تكلفة اكتساب المستخدم الواحد', step: 100 },
-                { key: 'usersTarget', label: 'هدف المستخدمين الفعليين', step: 500 },
+                { key: 'merchantsMonth12', label: 'عدد المحلات المشتركة بالشهر 12' },
+                { key: 'arpuIqd', label: 'متوسط الاشتراك الشهري لكل محل' },
+                { key: 'devCapexIqd', label: 'تكلفة تطوير المنصة والبوابات' },
+                { key: 'monthlyInfraIqd', label: 'تكلفة الخوادم والخرائط شهرياً' },
+                { key: 'monthlyMaintenanceIqd', label: 'تكلفة الصيانة والتحديثات شهرياً' },
+                { key: 'monthlyMarketingIqd', label: 'ميزانية التسويق شهرياً' },
+                { key: 'cacUserIqd', label: 'تكلفة اكتساب المستخدم الواحد' },
+                { key: 'usersTarget', label: 'هدف المستخدمين الفعليين' },
               ].map((field) => {
                 const k = field.key as keyof typeof params;
                 return (
@@ -271,7 +221,7 @@ export function FeasibilityAndExportLab({ onNotify }: FeasibilityAndExportLabPro
                     <label className="text-slate-600 dark:text-slate-400">{field.label}</label>
                     <input
                       type="number"
-                      step={field.step}
+                      step={1}
                       min={0}
                       value={params[k]}
                       onChange={(e) => setParams((p) => ({ ...p, [k]: Math.max(0, Number(e.target.value)) }))}
