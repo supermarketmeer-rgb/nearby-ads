@@ -32,16 +32,16 @@ import { buildInitialSeedState } from './seed-data.ts';
  * Keeps all persistence strictly inside the backend with zero cloud dependencies.
  */
 export class LocalJsonRepository implements DatabaseRepository {
-  readonly driverName = 'local' as const;
-  private readonly filePath: string;
-  private state: DevDatabaseState;
+  readonly driverName: 'local' | 'mysql' | 'postgres' = 'local';
+  protected readonly filePath: string;
+  protected state: DevDatabaseState;
 
-  constructor(filePath: string) {
+  constructor(filePath: string, skipInitialPersist = false) {
     this.filePath = path.resolve(filePath);
-    this.state = this.loadOrSeed();
+    this.state = this.loadOrSeed(skipInitialPersist);
   }
 
-  private loadOrSeed(): DevDatabaseState {
+  private loadOrSeed(skipInitialPersist = false): DevDatabaseState {
     const dir = path.dirname(this.filePath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
@@ -91,11 +91,13 @@ export class LocalJsonRepository implements DatabaseRepository {
       }
     }
     const seed = buildInitialSeedState();
-    this.persist(seed);
+    if (!skipInitialPersist) {
+      this.persist(seed);
+    }
     return seed;
   }
 
-  private persist(nextState: DevDatabaseState = this.state): void {
+  protected persist(nextState: DevDatabaseState = this.state): void {
     nextState.meta.lastUpdatedAt = new Date().toISOString();
     const tmpPath = `${this.filePath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(nextState, null, 2), 'utf8');

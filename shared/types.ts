@@ -369,7 +369,7 @@ export interface GeofenceEvaluationResult {
 export interface DevDatabaseState {
   meta: {
     schemaVersion: number;
-    driver: 'local';
+    driver: 'local' | 'mysql' | 'postgres';
     adminClaimed: boolean;
     lastUpdatedAt: string;
   };

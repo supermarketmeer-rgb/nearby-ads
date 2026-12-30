@@ -118,6 +118,7 @@ function checkCashierOrMerchantOwnership(req: AuthenticatedRequest, targetMercha
 async function startServer() {
   const app = express();
   const repo = getRepository();
+  await repo.init?.();
 
   app.use(express.json({ limit: '3mb' }));
   app.use((_req, res, next) => {

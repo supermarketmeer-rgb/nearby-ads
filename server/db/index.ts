@@ -1,46 +1,43 @@
 import path from 'node:path';
 import type { DatabaseRepository } from './repository.ts';
 import { LocalJsonRepository } from './local-json-repository.ts';
+import { MysqlRepository } from './mysql-repository.ts';
 
 let singletonRepo: DatabaseRepository | null = null;
 
 /**
  * Environment-driven Database Factory.
- * Set DB_DRIVER=local (default), mysql, or postgres in your environment.
- * Production SQL adapters plug straight into DatabaseRepository without changing business routes.
+ * Automatically selects MySQL when DB_DRIVER=mysql or Railway MYSQL_URL / MYSQLHOST is present.
+ * Defaults to local file-backed JSON repository in local development.
  */
 export function getRepository(): DatabaseRepository {
   if (singletonRepo) return singletonRepo;
 
-  const driver = (process.env.DB_DRIVER || 'local').toLowerCase().trim();
+  const hasMysqlEnv = Boolean(
+    process.env.MYSQL_URL?.trim() ||
+      process.env.MYSQL_PUBLIC_URL?.trim() ||
+      process.env.MYSQLHOST?.trim() ||
+      process.env.MYSQL_HOST?.trim()
+  );
+  const driver = (process.env.DB_DRIVER || (hasMysqlEnv ? 'mysql' : 'local')).toLowerCase().trim();
+  const dbPath = process.env.LOCAL_DB_PATH || path.join('data', 'nearby_ads_dev.json');
 
   if (driver === 'mysql') {
-    const required = ['MYSQL_HOST', 'MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD'];
-    const missing = required.filter((k) => !process.env[k]);
-    if (missing.length > 0) {
+    if (!hasMysqlEnv) {
       throw new Error(
-        `MySQL driver selected (DB_DRIVER=mysql), but missing env vars: ${missing.join(', ')}. See database/MIGRATION_GUIDE.md.`
+        'MySQL driver selected (DB_DRIVER=mysql), but missing MYSQL_URL or MYSQL_HOST/MYSQLHOST env vars.'
       );
     }
-    throw new Error(
-      'MySQL production adapter blueprint is ready under database/mysql/ and database/php-api/. Install mysql2 and bind MysqlRepository here during production deployment.'
-    );
+    singletonRepo = new MysqlRepository(dbPath);
+    return singletonRepo;
   }
 
   if (driver === 'postgres') {
-    const required = ['PG_HOST', 'PG_DATABASE', 'PG_USER', 'PG_PASSWORD'];
-    const missing = required.filter((k) => !process.env[k]);
-    if (missing.length > 0) {
-      throw new Error(
-        `PostgreSQL driver selected (DB_DRIVER=postgres), but missing env vars: ${missing.join(', ')}. See database/MIGRATION_GUIDE.md.`
-      );
-    }
     throw new Error(
-      'PostgreSQL production adapter blueprint is ready under database/postgres/. Install pg and bind PostgresRepository here during production deployment.'
+      'PostgreSQL production adapter blueprint is under database/postgres/. Use DB_DRIVER=mysql or local.'
     );
   }
 
-  const dbPath = process.env.LOCAL_DB_PATH || path.join('data', 'nearby_ads_dev.json');
   singletonRepo = new LocalJsonRepository(dbPath);
   return singletonRepo;
 }

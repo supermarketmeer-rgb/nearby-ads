@@ -29,6 +29,7 @@ import type {
  */
 export interface DatabaseRepository {
   readonly driverName: 'local' | 'mysql' | 'postgres';
+  init?(): Promise<void>;
 
   // Meta & Admin bootstrap
   isAdminClaimed(): Promise<boolean>;
