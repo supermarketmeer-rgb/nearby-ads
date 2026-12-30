@@ -288,7 +288,7 @@ export default function App() {
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 py-4 px-4 sm:px-6 text-xs text-slate-500 dark:text-slate-400">
         <div className="mx-auto max-w-[1400px] flex flex-wrap items-center justify-between gap-2">
-          <span>Nearby Ads – الإعلانات القريبة · مدينة الحلة، محافظة بابل، العراق</span>
+          <span>Nearby Ads – الإعلانات القريبة · العراق</span>
           <span>منصة إعلانية مستقلة ببيانات أولية تجريبية للتطوير</span>
         </div>
       </footer>

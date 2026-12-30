@@ -285,7 +285,7 @@ export function UserAppSimulator({
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div>
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">الإعلانات القريبة</div>
-              <div className="text-[11px] text-slate-500">الحلة · محافظة بابل</div>
+              <div className="text-[11px] text-slate-500">العروض القريبة · العراق</div>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -951,7 +951,7 @@ export function UserAppSimulator({
                   return (
                     <>
                       <p className="text-[11px] text-slate-500">
-                        اسحب دبوس موقعك أو انقر على أي متجر لعرض مسار المشي والوقت التقديري داخل الحلة.
+                        اسحب دبوس موقعك أو انقر على أي متجر لعرض مسار المشي والوقت التقديري نحو المتجر.
                       </p>
                       {targetStore && (
                         <div className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-3 flex items-center justify-between gap-2 text-xs">

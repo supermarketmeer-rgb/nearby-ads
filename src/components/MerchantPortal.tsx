@@ -149,6 +149,11 @@ export function MerchantPortal({
   const [editingStoreId, setEditingStoreId] = useState<number | null>(null);
   const [storeNameAr, setStoreNameAr] = useState('');
   const [storeNameEn, setStoreNameEn] = useState('');
+  const activeCities = useMemo(() => {
+    const enabled = cities.filter((c) => c.isActive);
+    return enabled.length > 0 ? enabled : cities;
+  }, [cities]);
+  const [storeCityId, setStoreCityId] = useState<number>(() => activeCities[0]?.id ?? 1);
   const [storeCategoryId, setStoreCategoryId] = useState<number>(categories[0]?.id ?? 1);
   const [storePhone, setStorePhone] = useState('0780');
   const [storeAddress, setStoreAddress] = useState('');
@@ -568,7 +573,7 @@ export function MerchantPortal({
           nameAr: storeNameAr,
           nameEn: storeNameEn,
           categoryId: storeCategoryId,
-          cityId: 1,
+          cityId: storeCityId,
           descriptionAr: storeDesc,
           phone: storePhone,
           addressAr: storeAddress,
@@ -932,7 +937,7 @@ export function MerchantPortal({
             أهلاً بك {currentUser.fullName} — حسابك جاهز ولا توجد متاجر مرتبطة به بعد
           </div>
           <p className="text-xs text-slate-500">
-            سجّل أول محل تجاري لك في مدينة الحلة لبدء إطلاق الحملات الجغرافية وقسائم QR الخاصة بك.
+            سجّل أول محل تجاري لك لبدء إطلاق الحملات الجغرافية وقسائم QR الخاصة بك.
           </p>
           <button
             type="button"
@@ -1408,7 +1413,7 @@ export function MerchantPortal({
 
             <div className="xl:col-span-5 space-y-2">
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                <span>النطاق الجغرافي الحي في مدينة الحلة (OpenStreetMap)</span>
+                <span>النطاق الجغرافي الحي (OpenStreetMap)</span>
                 {activeStore && (
                   <span className="font-mono tabular-nums">
                     {activeStore.lat.toFixed(4)}, {activeStore.lng.toFixed(4)}
@@ -1527,9 +1532,31 @@ export function MerchantPortal({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">العنوان في الحلة</label>
+                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">المدينة</label>
+                    <select
+                      value={storeCityId}
+                      onChange={(e) => {
+                        const nextId = Number(e.target.value);
+                        setStoreCityId(nextId);
+                        const city = cities.find((c) => c.id === nextId);
+                        if (city) {
+                          setStoreLat(city.centerLat);
+                          setStoreLng(city.centerLng);
+                        }
+                      }}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+                    >
+                      {activeCities.map((city) => (
+                        <option key={city.id} value={city.id}>
+                          {city.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">العنوان التفصيلي</label>
                     <input
                       required
                       value={storeAddress}
@@ -1594,7 +1621,7 @@ export function MerchantPortal({
 
               <div className="lg:col-span-6 space-y-2">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  انقر على الخريطة لتحديد أو تعديل إحداثيات المحل بدقة في مدينة الحلة
+                  انقر على الخريطة لتحديد أو تعديل إحداثيات المحل بدقة
                 </p>
                 <LeafletMap
                   center={[storeLat, storeLng]}
@@ -2732,7 +2759,7 @@ export function MerchantPortal({
             )}
 
             <div className="text-[11px] text-slate-500 border-t border-slate-200 dark:border-slate-800 pt-3">
-              مدينة الحلة، محافظة بابل، العراق · منصة إعلانية جغرافية مستقلة (Nearby Ads)
+              العراق · منصة إعلانية جغرافية مستقلة (Nearby Ads)
             </div>
           </div>
         </div>
