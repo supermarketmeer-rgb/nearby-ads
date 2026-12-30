@@ -97,7 +97,7 @@ function actorInfo(req: AuthenticatedRequest) {
 }
 
 function checkMerchantOwnership(req: AuthenticatedRequest, targetMerchantId: number): boolean {
-  if (!req.auth) return true; // Demo workspace allows previewing until signed in
+  if (!req.auth) return false; // Strict auth required for all merchant mutations
   if (req.auth.role === 'super_admin' || req.auth.role === 'moderator' || req.auth.role === 'finance_admin') {
     return true;
   }
@@ -1058,7 +1058,7 @@ async function startServer() {
   });
 
   app.delete('/api/reviews/:id', async (req: AuthenticatedRequest, res: Response) => {
-    if (req.auth && !['super_admin', 'moderator'].includes(req.auth.role)) {
+    if (!req.auth || !['super_admin', 'moderator'].includes(req.auth.role)) {
       res.status(403).json({ error: 'فقط الإدارة يمكنها حذف التقييمات نهائياً.' });
       return;
     }
@@ -1095,7 +1095,7 @@ async function startServer() {
   });
 
   // Stores CRUD
-  app.post('/api/stores', async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/stores', requireAuth, requireRole(['merchant', 'super_admin', 'moderator']), async (req: AuthenticatedRequest, res: Response) => {
     const schema = z.object({
       nameAr: z.string().min(2).max(150),
       nameEn: z.string().min(2).max(150),
