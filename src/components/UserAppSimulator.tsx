@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Award, Bell, Bookmark, CheckCheck, Clock, Copy, Flag, Gift, Heart, List, Map as MapIcon, MapPin, Search, Shield, Star, Trash2 } from 'lucide-react';
+import { Award, Bell, Bookmark, CheckCheck, Clock, Copy, Download, Flag, Gift, Heart, List, Map as MapIcon, MapPin, Search, Shield, Star, Trash2, Wallet } from 'lucide-react';
+import QRCode from 'qrcode';
 import type {
   Campaign,
   LoyaltyCard,
@@ -43,6 +44,66 @@ function formatCountdownAr(endDate: string, nowMs: number): { text: string; urge
 }
 
 const FAV_STORAGE_KEY = 'nearby_ads_fav_ids';
+const WALLET_STORAGE_KEY = 'nearby_ads_wallet_passes';
+
+interface WalletPassItem {
+  campaignId: number;
+  storeId: number;
+  storeNameAr: string;
+  titleAr: string;
+  discountText: string;
+  promoCode: string;
+  token: string;
+  endDate: string;
+  savedAt: string;
+}
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
 interface UserAppSimulatorProps {
   stores: Store[];
@@ -270,6 +331,204 @@ export function UserAppSimulator({
       return userPrefs.savedCampaignIds;
     }
   });
+  const [walletPasses, setWalletPasses] = useState<WalletPassItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(WALLET_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as WalletPassItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [walletDownloadingId, setWalletDownloadingId] = useState<number | null>(null);
+
+  const persistWalletPasses = (next: WalletPassItem[]) => {
+    setWalletPasses(next);
+    try {
+      window.localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const buildWalletPassFromCampaign = (camp: Campaign, store: Store): WalletPassItem => ({
+    campaignId: camp.id,
+    storeId: store.id,
+    storeNameAr: store.nameAr,
+    titleAr: camp.titleAr,
+    discountText: camp.discountText ?? '',
+    promoCode: camp.promoCode ?? '',
+    token: `NEARBY:${camp.id}:${(camp.promoCode || '').toUpperCase()}`,
+    endDate: camp.endDate,
+    savedAt: new Date().toISOString(),
+  });
+
+  const isInWallet = (campaignId: number) =>
+    walletPasses.some((p) => p.campaignId === campaignId);
+
+  const toggleWalletPass = (camp: Campaign, store: Store) => {
+    if (isInWallet(camp.id)) {
+      persistWalletPasses(walletPasses.filter((p) => p.campaignId !== camp.id));
+      onNotify('تمت إزالة البطاقة من محفظتك المحلية.', 'success');
+      return;
+    }
+    const item = buildWalletPassFromCampaign(camp, store);
+    persistWalletPasses([item, ...walletPasses.filter((p) => p.campaignId !== camp.id)]);
+    onNotify('تم حفظ البطاقة في محفظتك! يمكنك فتحها في أي وقت حتى بدون إنترنت.', 'success');
+  };
+
+  const removeWalletPass = (campaignId: number) => {
+    persistWalletPasses(walletPasses.filter((p) => p.campaignId !== campaignId));
+    onNotify('تمت إزالة البطاقة من المحفظة.', 'success');
+  };
+
+  const downloadWalletPassPng = async (pass: WalletPassItem) => {
+    setWalletDownloadingId(pass.campaignId);
+    try {
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready.catch(() => {});
+      }
+      const qrDataUrl = await QRCode.toDataURL(pass.token, {
+        width: 340,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0f172a', light: '#ffffff' },
+      });
+
+      const qrImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = qrDataUrl;
+      });
+
+      const W = 720;
+      const H = 980;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas context unavailable');
+
+      // Background
+      ctx.fillStyle = '#0b1220';
+      ctx.fillRect(0, 0, W, H);
+
+      // Outer card with phosphorescent border
+      drawRoundedRect(ctx, 28, 28, W - 56, H - 56, 30);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#00d992';
+      ctx.stroke();
+
+      // Header band
+      ctx.save();
+      drawRoundedRect(ctx, 28, 28, W - 56, 150, 30);
+      ctx.clip();
+      const grad = ctx.createLinearGradient(28, 28, W - 28, 178);
+      grad.addColorStop(0, '#0f766e');
+      grad.addColorStop(1, '#065f46');
+      ctx.fillStyle = grad;
+      ctx.fillRect(28, 28, W - 56, 150);
+      ctx.restore();
+
+      // Header text
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a7f3d0';
+      ctx.font = '700 22px "Cairo", sans-serif';
+      ctx.fillText('Nearby Ads — الإعلانات القريبة', W / 2, 82);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px "Cairo", sans-serif';
+      ctx.fillText(pass.storeNameAr, W / 2, 136);
+
+      // Offer title
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 30px "Cairo", sans-serif';
+      const titleLines = wrapCanvasText(ctx, pass.titleAr, W - 120, 2);
+      let cursorY = 232;
+      for (const line of titleLines) {
+        ctx.fillText(line, W / 2, cursorY);
+        cursorY += 44;
+      }
+
+      // Optional discount pill
+      const cleanDiscount = pass.discountText.trim();
+      if (cleanDiscount) {
+        ctx.font = '700 24px "Cairo", sans-serif';
+        const pillText = cleanDiscount;
+        const textW = ctx.measureText(pillText).width;
+        const pillW = Math.min(W - 140, textW + 56);
+        const pillH = 48;
+        const pillX = (W - pillW) / 2;
+        const pillY = cursorY + 4;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 24);
+        ctx.fillStyle = '#ecfdf5';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#00d992';
+        ctx.stroke();
+        ctx.fillStyle = '#0f766e';
+        ctx.fillText(pillText, W / 2, pillY + 32);
+        cursorY = pillY + pillH + 24;
+      } else {
+        cursorY += 14;
+      }
+
+      // QR frame
+      const qrBoxSize = 368;
+      const qrBoxX = (W - qrBoxSize) / 2;
+      const qrBoxY = Math.max(cursorY, 355);
+      drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 22);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+
+      ctx.drawImage(qrImg, qrBoxX + 14, qrBoxY + 14, qrBoxSize - 28, qrBoxSize - 28);
+
+      // Token & Promo code
+      let infoY = qrBoxY + qrBoxSize + 40;
+      ctx.direction = 'ltr';
+      ctx.fillStyle = '#0f766e';
+      ctx.font = '700 22px monospace';
+      ctx.fillText(pass.token, W / 2, infoY);
+
+      if (pass.promoCode.trim()) {
+        infoY += 44;
+        ctx.direction = 'rtl';
+        ctx.fillStyle = '#334155';
+        ctx.font = '700 24px "Cairo", sans-serif';
+        ctx.fillText(`رمز الخصم: ${pass.promoCode}`, W / 2, infoY);
+      }
+
+      // Footer
+      ctx.direction = 'rtl';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 20px "Cairo", sans-serif';
+      ctx.fillText(`صالح حتى: ${pass.endDate}`, W / 2, H - 102);
+      ctx.fillStyle = '#0f766e';
+      ctx.font = '700 20px "Cairo", sans-serif';
+      ctx.fillText('أبرز هذه البطاقة لصاحب المحل للتحقق الفوري', W / 2, H - 64);
+
+      const pngUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = pngUrl;
+      link.download = `nearby-pass-${pass.campaignId}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      onNotify('تم حفظ بطاقة العرض كصورة في جهازك بنجاح.', 'success');
+    } catch {
+      onNotify('تعذر إنشاء صورة البطاقة حالياً، حاول مرة أخرى.', 'error');
+    } finally {
+      setWalletDownloadingId(null);
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
@@ -533,6 +792,32 @@ export function UserAppSimulator({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleWalletPass(detailCampaign, detailStore)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                      isInWallet(detailCampaign.id)
+                        ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'border-teal-600 bg-teal-50/70 text-teal-800 hover:bg-teal-100 dark:border-teal-700 dark:bg-teal-950/30 dark:text-teal-300'
+                    }`}
+                  >
+                    <Wallet className="w-3.5 h-3.5" />
+                    {isInWallet(detailCampaign.id) ? 'محفوظة في محفظتي ✓' : 'حفظ في محفظتي'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={walletDownloadingId === detailCampaign.id}
+                    onClick={() =>
+                      void downloadWalletPassPng(buildWalletPassFromCampaign(detailCampaign, detailStore))
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-500 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs font-semibold disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    {walletDownloadingId === detailCampaign.id ? 'جارٍ التجهيز...' : 'حفظ البطاقة كصورة'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => handleCopyPromo(detailCampaign)}
@@ -1200,36 +1485,131 @@ export function UserAppSimulator({
                 })()}
               </div>
             ) : phoneTab === 'saved' ? (
-              <div className="space-y-3">
-                {savedCampaigns.length === 0 ? (
-                  <p className="text-xs text-slate-500 text-center py-8">
-                    لم تقم بحفظ أي عرض في المفضلة بعد.
-                  </p>
-                ) : (
-                  savedCampaigns.map((camp) => {
-                    const store = stores.find((s) => s.id === camp.storeId);
-                    return (
-                      <div key={camp.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 overflow-hidden">
-                        <div className="flex-1 min-w-0 overflow-hidden">
-                          <div className="text-xs text-slate-500 truncate">{store?.nameAr}</div>
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <Wallet className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                      <span>محفظة البطاقات (تعمل بدون إنترنت)</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 font-mono">
+                      {walletPasses.length} بطاقة
+                    </span>
+                  </div>
+
+                  {walletPasses.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center space-y-1 text-xs text-slate-500">
+                      <p>لا توجد بطاقات محفوظة في محفظتك بعد.</p>
+                      <p className="text-[11px]">
+                        افتح أي عرض واضغط «حفظ في محفظتي» لتبقى قسيمة QR متاحة لديك في أي وقت.
+                      </p>
+                    </div>
+                  ) : (
+                    walletPasses.map((pass) => {
+                      const liveCamp = campaigns.find((c) => c.id === pass.campaignId);
+                      return (
+                        <div
+                          key={pass.campaignId}
+                          className="rounded-xl border border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 p-3 space-y-2.5 overflow-hidden"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 truncate">
+                                {pass.storeNameAr}
+                                {pass.discountText ? ` · ${pass.discountText}` : ''}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (liveCamp) void handleOpenOffer(liveCamp);
+                                }}
+                                className="w-full text-right text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 break-words hover:underline"
+                              >
+                                {pass.titleAr}
+                              </button>
+                            </div>
+                            <span className="shrink-0 text-[10px] font-mono text-slate-500">
+                              حتى {pass.endDate}
+                            </span>
+                          </div>
+
+                          <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2.5 flex items-center gap-3">
+                            <QrCodeImg
+                              value={pass.token}
+                              size={84}
+                              alt={`QR ${pass.storeNameAr}`}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1 text-[11px]">
+                              <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                قسيمة جاهزة للمسح
+                              </div>
+                              <div className="font-mono text-[10px] text-teal-700 dark:text-teal-400 truncate" dir="ltr">
+                                {pass.token}
+                              </div>
+                              {pass.promoCode && (
+                                <div className="text-[10px] text-slate-500 font-mono">
+                                  الرمز: {pass.promoCode}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={walletDownloadingId === pass.campaignId}
+                              onClick={() => void downloadWalletPassPng(pass)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white py-1.5 px-2.5 text-xs font-medium disabled:opacity-60"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              {walletDownloadingId === pass.campaignId ? 'جارٍ التجهيز...' : 'حفظ كصورة'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeWalletPass(pass.campaignId)}
+                              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              إزالة
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {savedCampaigns.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      العروض المفضلة ({savedCampaigns.length})
+                    </div>
+                    {savedCampaigns.map((camp) => {
+                      const store = stores.find((s) => s.id === camp.storeId);
+                      return (
+                        <div key={camp.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 overflow-hidden">
+                          <div className="flex-1 min-w-0 overflow-hidden">
+                            <div className="text-xs text-slate-500 truncate">{store?.nameAr}</div>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenOffer(camp)}
+                              className="w-full text-sm font-semibold text-right leading-snug line-clamp-2 break-words block hover:underline text-slate-900 dark:text-slate-100"
+                            >
+                              {camp.titleAr}
+                            </button>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => handleOpenOffer(camp)}
-                            className="w-full text-sm font-semibold text-right leading-snug line-clamp-2 break-words block hover:underline text-slate-900 dark:text-slate-100"
+                            onClick={() => toggleSave(camp.id)}
+                            className="shrink-0 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400"
                           >
-                            {camp.titleAr}
+                            إزالة
                           </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleSave(camp.id)}
-                          className="shrink-0 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400"
-                        >
-                          إزالة
-                        </button>
-                      </div>
-                    );
-                  })
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             ) : (
@@ -1308,7 +1688,7 @@ export function UserAppSimulator({
               { id: 'offers', label: 'العروض' },
               { id: 'inbox', label: unreadCount > 0 ? `الإشعارات (${unreadCount})` : 'الإشعارات' },
               { id: 'map', label: 'الخريطة' },
-              { id: 'saved', label: 'المفضلة' },
+              { id: 'saved', label: walletPasses.length > 0 ? `محفظتي (${walletPasses.length})` : 'محفظتي' },
               { id: 'privacy', label: 'الخصوصية' },
             ].map((item) => (
               <button
