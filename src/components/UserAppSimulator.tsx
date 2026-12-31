@@ -268,10 +268,10 @@ export function UserAppSimulator({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="space-y-4">
+      <div className="mx-auto w-full max-w-[440px]">
         {/* Mobile Viewport Frame */}
-        <div className="lg:col-span-5 mx-auto w-full max-w-[400px] rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden shadow-sm">
+        <div className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden shadow-sm">
           {/* App Top Bar */}
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div>
@@ -1117,66 +1117,6 @@ export function UserAppSimulator({
                 {item.label}
               </button>
             ))}
-          </div>
-        </div>
-
-        {/* Side Privacy & Platform Guarantee Panel */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
-            <h2 className="text-base font-semibold">ضمانات الخصوصية والربط الحي مع محرك النطاق</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
-                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">صندوق إشعارات فوري</div>
-                كل إشعار يُرسل من «مختبر النطاق» يظهر فوراً في تبويب «الإشعارات» داخل هاتف المحاكاة مع عداد غير المقروء وقناة الإرسال.
-              </div>
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
-                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">لا تتبع دائم أو بيع للبيانات</div>
-                يستخدم التطبيق خدمات النطاق الجغرافي الرسمية فقط دون تخزين مسار حركة المستخدم التفصيلي بصورة دائمة.
-              </div>
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
-                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">عدم كشف الهوية للتاجر</div>
-                يرى صاحب المحل إحصائيات مجمّعة فقط (إرسال / فتح / حفظ) دون الاطلاع على اسم أو هاتف المستخدم.
-              </div>
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
-                <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">احترام ساعات الهدوء</div>
-                النافذة الحالية: <span className="font-mono">{userPrefs.quietStart} → {userPrefs.quietEnd}</span> · الحد اليومي: <span className="font-mono">{userPrefs.dailyCap}</span> إشعارات.
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
-            <h3 className="text-sm font-semibold">سقف الإشعارات وساعات الهدوء</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div>
-                <label className="block text-slate-500 mb-1">أقصى عدد إشعارات يومياً</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={userPrefs.dailyCap}
-                  onChange={(e) => togglePref({ dailyCap: Math.max(1, Number(e.target.value)) })}
-                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-500 mb-1">بداية ساعات الهدوء</label>
-                <input
-                  type="time"
-                  value={userPrefs.quietStart}
-                  onChange={(e) => togglePref({ quietStart: e.target.value })}
-                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-500 mb-1">نهاية ساعات الهدوء</label>
-                <input
-                  type="time"
-                  value={userPrefs.quietEnd}
-                  onChange={(e) => togglePref({ quietEnd: e.target.value })}
-                  className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono"
-                />
-              </div>
-            </div>
           </div>
         </div>
       </div>
