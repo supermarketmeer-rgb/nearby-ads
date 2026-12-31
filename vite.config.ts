@@ -24,7 +24,7 @@ export default defineConfig(() => {
           background_color: '#0b1120',
           display: 'standalone',
           display_override: ['fullscreen', 'window-controls-overlay', 'standalone'],
-          start_url: '/',
+          start_url: '/app',
           scope: '/',
           icons: [
             { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -111,7 +111,7 @@ export default function App() {
           {/* Zone 1: Brand logo + wordmark */}
           <button
             type="button"
-            onClick={() => navigate(ROUTES.merchant)}
+            onClick={() => navigate(isPublicCustomerApp && !currentUser ? ROUTES.mobile : ROUTES.merchant)}
             className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
           >
             <img src="/pwa-192x192.png" alt="Nearby Ads" className="w-7 h-7 rounded-md object-cover" />

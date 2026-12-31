@@ -22,7 +22,7 @@ export const APP_MODE: 'all' | 'merchant-only' =
   import.meta.env.VITE_APP_MODE === 'merchant-only' ? 'merchant-only' : 'all';
 
 export function resolveRoute(pathname: string): AppRoute {
-  const clean = pathname.replace(/\/+$/, '') || '/';
+  const clean = pathname.toLowerCase().replace(/\/+$/, '') || '/';
 
   if (clean === ROUTES.merchantRegister) {
     return { view: 'merchant-auth', mode: 'register' };
@@ -35,8 +35,12 @@ export function resolveRoute(pathname: string): AppRoute {
     return { view: 'workspace', workspace: 'merchant' };
   }
 
-  if (clean === ROUTES.admin) return { view: 'workspace', workspace: 'admin' };
-  if (clean === ROUTES.mobile) return { view: 'workspace', workspace: 'mobile' };
+  if (clean === ROUTES.mobile || clean.startsWith(`${ROUTES.mobile}/`)) {
+    return { view: 'workspace', workspace: 'mobile' };
+  }
+  if (clean === ROUTES.admin || clean.startsWith(`${ROUTES.admin}/`)) {
+    return { view: 'workspace', workspace: 'admin' };
+  }
   if (clean === ROUTES.geofence) return { view: 'workspace', workspace: 'geofence' };
   if (clean === ROUTES.feasibility) return { view: 'workspace', workspace: 'feasibility' };
 
