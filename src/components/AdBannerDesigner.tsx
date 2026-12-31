@@ -29,7 +29,7 @@ const THEMES: Record<
   }
 > = {
   teal: {
-    label: 'زمردي الحلة',
+    label: 'زمردي',
     bg1: '#0f766e',
     bg2: '#134e4a',
     text: '#ffffff',
@@ -113,9 +113,9 @@ export function AdBannerDesigner({
   const [saving, setSaving] = useState(false);
 
   const displayTitle = (overlayText || title || 'عرض خاص بالقرب منك').trim();
-  const displayStore = (storeName || 'متجر في مدينة الحلة').trim();
-  const displayDiscount = (discountText || 'خصم مميز').trim();
-  const displayPromo = (promoCode || 'HILLA').trim().toUpperCase();
+  const displayStore = (storeName || 'اسم المتجر').trim();
+  const displayDiscount = (discountText || '').trim();
+  const displayPromo = (promoCode || '').trim().toUpperCase();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -178,14 +178,16 @@ export function AdBannerDesigner({
       ctx.font = '600 22px "IBM Plex Sans Arabic", sans-serif';
       ctx.fillText(`Nearby Ads  ·  ${displayStore}`, width - 52, 74);
 
-      // Discount badge
-      drawRoundedRect(ctx, 52, 46, 210, 56, 12);
-      ctx.fillStyle = img ? '#0f766e' : palette.accentBg;
-      ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = img ? '#ffffff' : palette.accentText;
-      ctx.font = '700 24px "IBM Plex Sans Arabic", sans-serif';
-      ctx.fillText(displayDiscount.slice(0, 18), 157, 82);
+      // Discount badge (only render when merchant actually entered a discount)
+      if (displayDiscount) {
+        drawRoundedRect(ctx, 52, 46, 210, 56, 12);
+        ctx.fillStyle = img ? '#0f766e' : palette.accentBg;
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = img ? '#ffffff' : palette.accentText;
+        ctx.font = '700 24px "IBM Plex Sans Arabic", sans-serif';
+        ctx.fillText(displayDiscount.slice(0, 18), 157, 82);
+      }
 
       // Main headline wrapped neatly
       ctx.textAlign = 'right';
@@ -216,23 +218,25 @@ export function AdBannerDesigner({
       ctx.lineTo(width - 52, 344);
       ctx.stroke();
 
-      // Promo code box
-      drawRoundedRect(ctx, width - 270, 366, 218, 48, 10);
-      ctx.fillStyle = img ? 'rgba(255,255,255,0.14)' : theme === 'light' ? '#ffffff' : 'rgba(255,255,255,0.14)';
-      ctx.fill();
-      ctx.strokeStyle = palette.badgeBorder;
-      ctx.stroke();
+      // Promo code box (only when promoCode is set)
+      if (displayPromo) {
+        drawRoundedRect(ctx, width - 270, 366, 218, 48, 10);
+        ctx.fillStyle = img ? 'rgba(255,255,255,0.14)' : theme === 'light' ? '#ffffff' : 'rgba(255,255,255,0.14)';
+        ctx.fill();
+        ctx.strokeStyle = palette.badgeBorder;
+        ctx.stroke();
 
-      ctx.textAlign = 'center';
-      ctx.fillStyle = mainTextColor;
-      ctx.font = '600 20px "IBM Plex Mono", monospace';
-      ctx.fillText(displayPromo.slice(0, 14), width - 161, 397);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = mainTextColor;
+        ctx.font = '600 20px "IBM Plex Mono", monospace';
+        ctx.fillText(displayPromo.slice(0, 14), width - 161, 397);
+      }
 
       // Validity footer text
       ctx.textAlign = 'left';
       ctx.fillStyle = subTextColor;
       ctx.font = '500 18px "IBM Plex Sans Arabic", sans-serif';
-      ctx.fillText(`الحلة · صالح حتى ${endDate || 'نهاية العرض'}`, 52, 397);
+      ctx.fillText(`صالح حتى ${endDate || 'نهاية العرض'}`, 52, 397);
       ctx.restore();
     };
 

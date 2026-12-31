@@ -18,7 +18,7 @@ export function ShareOfferModal({ campaign, store, onClose, onNotify }: ShareOff
   const shareText = useMemo(() => {
     const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     return [
-      `🔥 عرض قريب في ${store.nameAr} (الحلة)`,
+      `🔥 عرض قريب في ${store.nameAr}`,
       `${campaign.discountText} — ${campaign.titleAr}`,
       campaign.headlineAr,
       `📍 العنوان: ${store.addressAr}`,
@@ -95,7 +95,7 @@ export function ShareOfferModal({ campaign, store, onClose, onNotify }: ShareOff
       ctx.fillText('Nearby Ads · الإعلانات القريبة', W / 2, 62);
       ctx.font = '18px sans-serif';
       ctx.fillStyle = 'rgba(204,251,241,0.92)';
-      ctx.fillText('عروض مدينة الحلة — محافظة بابل', W / 2, 90);
+      ctx.fillText('Nearby Ads — الإعلانات القريبة', W / 2, 90);
 
       // Discount badge
       ctx.fillStyle = '#fef3c7';

@@ -240,7 +240,7 @@ export function AdminDashboard({
     // 3. Al-Hillah District / Area reach (derived cleanly from store addressAr)
     const distMap = new Map<string, { district: string; إشعارات: number; تفاعلات: number }>();
     const extractDistrict = (addressAr: string) => {
-      const head = addressAr.split(/[،,]/)[0]?.trim() || 'مركز الحلة';
+      const head = addressAr.split(/[،,]/)[0]?.trim() || 'المركز';
       return head.length > 22 ? `${head.slice(0, 22)}…` : head;
     };
     for (const camp of campaigns) {
@@ -1188,7 +1188,7 @@ export function AdminDashboard({
               <div className="mt-1 text-2xl font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                 {analytics.totalSent.toLocaleString('en-US')}
               </div>
-              <div className="mt-1 text-slate-500">عبر جميع أحياء الحلة النشطة</div>
+              <div className="mt-1 text-slate-500">عبر جميع المناطق النشطة</div>
             </div>
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
               <div className="text-slate-500">إجمالي فتحات الإعلانات</div>
@@ -1238,7 +1238,7 @@ export function AdminDashboard({
 
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
               <div>
-                <h2 className="text-base font-semibold">التفاعل والانتشار حسب أحياء الحلة</h2>
+                <h2 className="text-base font-semibold">التفاعل والانتشار حسب المناطق</h2>
                 <p className="text-xs text-slate-500">إجمالي الإشعارات والتفاعلات موزعة جغرافياً وفق عناوين المتاجر.</p>
               </div>
               <div className="h-72 w-full" dir="ltr">
@@ -1280,7 +1280,7 @@ export function AdminDashboard({
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold">خريطة الكثافة والحرارة في أحياء الحلة</h2>
+                <h2 className="text-base font-semibold">خريطة الكثافة والحرارة حسب المناطق</h2>
                 <p className="text-xs text-slate-500">
                   توزيع تفاعل العروض واستردادات القسائم جغرافياً (مرّر المؤشر على أي بؤرة لعرض التفاصيل).
                 </p>
@@ -2062,7 +2062,7 @@ export function AdminDashboard({
                       <div className="text-lg font-bold text-slate-900 dark:text-white">
                         Nearby Ads — الإعلانات القريبة
                       </div>
-                      <div className="text-slate-500">كشف حساب وفاتورة ضريبية شهرية · مدينة الحلة، محافظة بابل، العراق</div>
+                      <div className="text-slate-500">كشف حساب وفاتورة ضريبية شهرية · العراق</div>
                     </div>
                     <div className="text-left space-y-1 font-mono" dir="ltr">
                       <div className="font-bold text-teal-700 dark:text-teal-400">{refCode}</div>
