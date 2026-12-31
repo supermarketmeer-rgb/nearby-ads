@@ -158,7 +158,7 @@ export default function App() {
 
           {/* Zone 3: Install + Fullscreen + Dark mode */}
           <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
-            <PWAInstallButton />
+            {!isPublicCustomerApp && <PWAInstallButton />}
             <FullscreenToggleButton />
             <button
               type="button"
