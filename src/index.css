@@ -2,8 +2,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: "Cairo", system-ui, -apple-system, sans-serif;
+  }
+
   html {
-    font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
   }
 
@@ -19,8 +27,38 @@
 }
 
 .leaflet-container {
-  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  font-family: "Cairo", system-ui, sans-serif;
   z-index: 1;
+}
+
+/* Prominent phosphorescent neon borders on all cards across Admin, Merchant & Mobile */
+main div[class*="rounded-lg"][class*="border"]:not(.leaflet-container),
+main div[class*="rounded-xl"][class*="border"]:not(.leaflet-container),
+main div[class*="rounded-2xl"][class*="border"]:not(.leaflet-container),
+main form[class*="rounded-lg"][class*="border"],
+main form[class*="rounded-xl"][class*="border"],
+main aside[class*="rounded-xl"][class*="border"] {
+  border-width: 1.5px;
+  border-color: #00d992 !important;
+  box-shadow: 0 0 0 1px rgba(0, 230, 155, 0.22), 0 6px 18px -4px rgba(0, 217, 146, 0.24);
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+main div[class*="rounded-lg"][class*="border"]:not(.leaflet-container):hover,
+main div[class*="rounded-xl"][class*="border"]:not(.leaflet-container):hover,
+main div[class*="rounded-2xl"][class*="border"]:not(.leaflet-container):hover {
+  border-color: #00f5a8 !important;
+  box-shadow: 0 0 0 1.5px rgba(0, 245, 168, 0.35), 0 10px 24px -4px rgba(0, 245, 168, 0.32);
+}
+
+.dark main div[class*="rounded-lg"][class*="border"]:not(.leaflet-container),
+.dark main div[class*="rounded-xl"][class*="border"]:not(.leaflet-container),
+.dark main div[class*="rounded-2xl"][class*="border"]:not(.leaflet-container),
+.dark main form[class*="rounded-lg"][class*="border"],
+.dark main form[class*="rounded-xl"][class*="border"],
+.dark main aside[class*="rounded-xl"][class*="border"] {
+  border-color: #00ffb3 !important;
+  box-shadow: 0 0 0 1px rgba(0, 255, 179, 0.28), 0 0 18px -2px rgba(0, 255, 179, 0.26);
 }
 
 .dark .leaflet-tile-pane {

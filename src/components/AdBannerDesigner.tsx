@@ -175,7 +175,7 @@ export function AdBannerDesigner({
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
       ctx.fillStyle = subTextColor;
-      ctx.font = '600 22px "IBM Plex Sans Arabic", sans-serif';
+      ctx.font = '600 22px "Cairo", sans-serif';
       ctx.fillText(`Nearby Ads  ·  ${displayStore}`, width - 52, 74);
 
       // Discount badge (only render when merchant actually entered a discount)
@@ -185,14 +185,14 @@ export function AdBannerDesigner({
         ctx.fill();
         ctx.textAlign = 'center';
         ctx.fillStyle = img ? '#ffffff' : palette.accentText;
-        ctx.font = '700 24px "IBM Plex Sans Arabic", sans-serif';
+        ctx.font = '700 24px "Cairo", sans-serif';
         ctx.fillText(displayDiscount.slice(0, 18), 157, 82);
       }
 
       // Main headline wrapped neatly
       ctx.textAlign = 'right';
       ctx.fillStyle = mainTextColor;
-      ctx.font = '700 44px "IBM Plex Sans Arabic", sans-serif';
+      ctx.font = '700 44px "Cairo", sans-serif';
       const words = displayTitle.split(' ');
       const lines: string[] = [];
       let current = '';
@@ -235,7 +235,7 @@ export function AdBannerDesigner({
       // Validity footer text
       ctx.textAlign = 'left';
       ctx.fillStyle = subTextColor;
-      ctx.font = '500 18px "IBM Plex Sans Arabic", sans-serif';
+      ctx.font = '500 18px "Cairo", sans-serif';
       ctx.fillText(`صالح حتى ${endDate || 'نهاية العرض'}`, 52, 397);
       ctx.restore();
     };
