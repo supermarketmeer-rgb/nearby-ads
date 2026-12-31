@@ -74,9 +74,50 @@ export function UserAppSimulator({
   const [reportDetails, setReportDetails] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Walking route & user pin state for map directions
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(HILLA_CENTER);
+  // Walking route & user pin state for map directions (uses real mobile GPS, falls back to nearest store)
+  const initialFallbackCoords = useMemo(() => {
+    const first = stores.find((s) => s.approvalStatus === 'approved' && s.isActive) ?? stores[0];
+    if (first) {
+      return { lat: Number((first.lat - 0.0012).toFixed(6)), lng: Number((first.lng - 0.0012).toFixed(6)) };
+    }
+    return HILLA_CENTER;
+  }, [stores]);
+
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(initialFallbackCoords);
+  const [gpsActive, setGpsActive] = useState(false);
   const [routeTargetStoreId, setRouteTargetStoreId] = useState<number | null>(null);
+
+  const requestRealGps = (silent = true) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      if (!silent) onNotify('المتصفح لا يدعم تحديد الموقع الجغرافي (GPS).', 'error');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        });
+        setGpsActive(true);
+        if (!silent) onNotify('تم تحديث موقعك الحقيقي عبر GPS بنجاح.', 'success');
+      },
+      () => {
+        if (!silent) onNotify('يرجى السماح بصلاحية الموقع (GPS) من إعدادات المتصفح.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
+
+  useEffect(() => {
+    if (!gpsActive) {
+      setUserCoords(initialFallbackCoords);
+    }
+  }, [initialFallbackCoords, gpsActive]);
+
+  useEffect(() => {
+    requestRealGps(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Store reviews & loyalty stamp card state
   const [reviewerName, setReviewerName] = useState('');
@@ -941,26 +982,47 @@ export function UserAppSimulator({
                     : [];
                   return (
                     <>
-                      <p className="text-[11px] text-slate-500">
-                        اسحب دبوس موقعك أو انقر على أي متجر لعرض مسار المشي والوقت التقديري نحو المتجر.
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] text-slate-500">
+                          {gpsActive
+                            ? 'موقعك الحقيقي (GPS) مفعّل — انقر على أي متجر لعرض المسار.'
+                            : 'اسحب دبوس موقعك أو فعّل GPS لعرض المسار الدقيق نحو المتجر.'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => requestRealGps(false)}
+                          className="shrink-0 rounded-md border border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 px-2 py-1 text-[10px] font-medium text-teal-800 dark:text-teal-300"
+                        >
+                          تحديث موقعي GPS
+                        </button>
+                      </div>
                       {targetStore && (
-                        <div className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-3 flex items-center justify-between gap-2 text-xs">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="font-semibold text-teal-900 dark:text-teal-200 truncate">
-                              المسار نحو: {targetStore.nameAr}
+                        <div className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-3 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="font-semibold text-teal-900 dark:text-teal-200 truncate">
+                                المسار نحو: {targetStore.nameAr}
+                              </div>
+                              <div className="text-[11px] text-teal-800 dark:text-teal-300 font-mono tabular-nums">
+                                المسافة: {formatMeters(routeDist)} · مشياً ~{walkMinutes} د · بالسيارة ~{driveMinutes} د
+                              </div>
                             </div>
-                            <div className="text-[11px] text-teal-800 dark:text-teal-300 font-mono tabular-nums">
-                              المسافة: {formatMeters(routeDist)} · مشياً ~{walkMinutes} د · بالسيارة ~{driveMinutes} د
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setRouteTargetStoreId(null)}
+                              className="rounded border border-teal-300 dark:border-teal-700 px-2 py-1 text-[10px] text-teal-800 dark:text-teal-200 shrink-0"
+                            >
+                              إغلاق
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setRouteTargetStoreId(null)}
-                            className="rounded border border-teal-300 dark:border-teal-700 px-2 py-1 text-[10px] text-teal-800 dark:text-teal-200 shrink-0"
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${targetStore.lat},${targetStore.lng}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white py-1.5 text-[11px] font-medium"
                           >
-                            إلغاء المسار
-                          </button>
+                            فتح التوجيه الحقيقي في خرائط Google
+                          </a>
                         </div>
                       )}
                       <LeafletMap
