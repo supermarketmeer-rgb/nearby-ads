@@ -52,6 +52,24 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Desktop PWA shortcut opens unified Admin/Merchant login; Mobile PWA shortcut stays on /app (Customer App)
+  useEffect(() => {
+    const isInstalledStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches;
+    const isMobileDevice = /android|iphone|ipad|ipod|mobile/i.test(window.navigator.userAgent);
+    if (
+      isInstalledStandalone &&
+      !isMobileDevice &&
+      window.location.pathname.toLowerCase().replace(/\/+$/, '') === ROUTES.mobile &&
+      !currentUser
+    ) {
+      navigate(ROUTES.merchantLogin);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const isMerchantScoped =
     APP_MODE === 'merchant-only' ||
     currentUser?.role === 'merchant' ||

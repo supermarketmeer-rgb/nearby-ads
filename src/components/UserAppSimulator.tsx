@@ -796,7 +796,7 @@ export function UserAppSimulator({
                   <div className="space-y-2">
                     <p className="text-[11px] text-slate-500">انقر على أي دائرة عرض لفتح التفاصيل وقسيمة QR.</p>
                     <LeafletMap
-                      center={[HILLA_CENTER.lat, HILLA_CENTER.lng]}
+                      center={[userCoords.lat, userCoords.lng]}
                       zoom={15}
                       heightClass="h-[340px]"
                       circles={activeCampaigns.map(({ campaign: c, store: s }) => ({
@@ -847,9 +847,24 @@ export function UserAppSimulator({
                             <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
                           </button>
                         </div>
-                        <div className="p-3 space-y-1">
-                          <div className="text-[11px] text-slate-500 flex items-center justify-between gap-2">
-                            <span className="truncate">{store.nameAr} · {camp.discountText}</span>
+                        <div className="p-3 space-y-1.5">
+                          <div className="text-[11px] text-slate-500 flex items-center justify-between gap-1.5">
+                            <span className="truncate font-medium text-slate-700 dark:text-slate-300">
+                              {store.nameAr}{camp.discountText ? ` · ${camp.discountText}` : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void api.interactCampaign(camp.id, 'directionsClicks').catch(() => {});
+                                setRouteTargetStoreId(store.id);
+                                setPhoneTab('map');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 text-[10px] font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 shrink-0 whitespace-nowrap"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>مسار المشي على الخريطة</span>
+                            </button>
                             <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400 shrink-0">
                               {formatMeters(distance)}
                             </span>
@@ -1061,13 +1076,13 @@ export function UserAppSimulator({
                   savedCampaigns.map((camp) => {
                     const store = stores.find((s) => s.id === camp.storeId);
                     return (
-                      <div key={camp.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs text-slate-500">{store?.nameAr}</div>
+                      <div key={camp.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 overflow-hidden">
+                        <div className="flex-1 min-w-0 overflow-hidden">
+                          <div className="text-xs text-slate-500 truncate">{store?.nameAr}</div>
                           <button
                             type="button"
                             onClick={() => handleOpenOffer(camp)}
-                            className="text-sm font-semibold text-right truncate block hover:underline"
+                            className="w-full text-sm font-semibold text-right leading-snug line-clamp-2 break-words block hover:underline text-slate-900 dark:text-slate-100"
                           >
                             {camp.titleAr}
                           </button>
@@ -1075,7 +1090,7 @@ export function UserAppSimulator({
                         <button
                           type="button"
                           onClick={() => toggleSave(camp.id)}
-                          className="text-xs text-red-600 shrink-0"
+                          className="shrink-0 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400"
                         >
                           إزالة
                         </button>
