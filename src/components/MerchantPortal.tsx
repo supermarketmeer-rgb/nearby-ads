@@ -111,7 +111,31 @@ export function MerchantPortal({
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [showMerchantAlerts, setShowMerchantAlerts] = useState(false);
   const [showAppInstallPoster, setShowAppInstallPoster] = useState(false);
+  const [locatingStoreGps, setLocatingStoreGps] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const handleAutoDetectStoreLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      onNotify('المتصفح الحالي لا يدعم تحديد الموقع الجغرافي (GPS).', 'error');
+      return;
+    }
+    setLocatingStoreGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setStoreLat(lat);
+        setStoreLng(lng);
+        setLocatingStoreGps(false);
+        onNotify(`تم التقاط موقع المتجر تلقائياً بدقة GPS (${lat}, ${lng}).`, 'success');
+      },
+      () => {
+        setLocatingStoreGps(false);
+        onNotify('تعذر الوصول للموقع — يرجى السماح بصلاحية GPS من المتصفح أو النقر يدوياً على الخريطة.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
 
   // Cashier sub-accounts management state
   const [cashiers, setCashiers] = useState<SafeUser[]>([]);
@@ -1619,13 +1643,24 @@ export function MerchantPortal({
                 </div>
               </div>
 
-              <div className="lg:col-span-6 space-y-2">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  انقر على الخريطة لتحديد أو تعديل إحداثيات المحل بدقة
-                </p>
+              <div className="lg:col-span-6 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    حدد موقع المحل يدوياً بالنقر على الخريطة، أو تلقائياً من داخل المحل:
+                  </p>
+                  <button
+                    type="button"
+                    disabled={locatingStoreGps}
+                    onClick={handleAutoDetectStoreLocation}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>{locatingStoreGps ? 'جاري تحديد الموقع...' : 'تعيين موقعي الحالي تلقائياً (GPS)'}</span>
+                  </button>
+                </div>
                 <LeafletMap
                   center={[storeLat, storeLng]}
-                  zoom={15}
+                  zoom={16}
                   heightClass="h-80"
                   onMapClick={(lat, lng) => {
                     setStoreLat(lat);
