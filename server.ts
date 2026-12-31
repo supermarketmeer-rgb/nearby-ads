@@ -130,8 +130,9 @@ async function startServer() {
   app.use('/api', createRateLimiter(300, 60_000));
   app.use('/api', optionalAuth);
 
-  // Safe local image upload storage (PNG/JPEG/WEBP magic-byte verified, SVG rejected)
-  app.post('/api/uploads/image', (req: Request, res: Response) => {
+  // Safe persistent image upload storage (PNG/JPEG/WEBP magic-byte verified, SVG rejected)
+  // Saved to MySQL `nearby_ads_uploads` in cloud/production so images never vanish on redeploy.
+  app.post('/api/uploads/image', async (req: Request, res: Response) => {
     const schema = z.object({
       dataUrl: z.string().min(20).max(2_900_000),
     });
@@ -155,6 +156,7 @@ async function startServer() {
       res.status(400).json({ error: 'محتوى الملف لا يطابق صورة صالحة.' });
       return;
     }
+    const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
     fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
     const fileName = `${crypto.randomUUID()}.${ext}`;
     const target = path.resolve(UPLOADS_ROOT, fileName);
@@ -163,22 +165,32 @@ async function startServer() {
       return;
     }
     fs.writeFileSync(target, buffer);
+    await repo.saveUpload?.(fileName, mime, buffer);
     res.status(201).json({ url: `/api/uploads/${fileName}` });
   });
 
-  app.get('/api/uploads/:name', (req: Request, res: Response) => {
+  app.get('/api/uploads/:name', async (req: Request, res: Response) => {
     const rawName = String(req.params.name || '');
     if (!/^[a-f0-9-]+\.(png|jpg|webp)$/i.test(rawName)) {
       res.status(404).end();
       return;
     }
     const resolved = path.resolve(UPLOADS_ROOT, rawName);
-    if (!resolved.startsWith(UPLOADS_ROOT + path.sep) || !fs.existsSync(resolved)) {
+    if (resolved.startsWith(UPLOADS_ROOT + path.sep) && fs.existsSync(resolved)) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(resolved);
+      return;
+    }
+    const dbImage = await repo.getUpload?.(rawName);
+    if (!dbImage) {
       res.status(404).end();
       return;
     }
+    res.setHeader('Content-Type', dbImage.mime);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(resolved);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(dbImage.data);
   });
 
   // Health & Bootstrap

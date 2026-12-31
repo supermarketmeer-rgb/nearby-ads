@@ -30,6 +30,8 @@ import type {
 export interface DatabaseRepository {
   readonly driverName: 'local' | 'mysql' | 'postgres';
   init?(): Promise<void>;
+  saveUpload?(fileName: string, mime: string, data: Buffer): Promise<void>;
+  getUpload?(fileName: string): Promise<{ mime: string; data: Buffer } | null>;
 
   // Meta & Admin bootstrap
   isAdminClaimed(): Promise<boolean>;

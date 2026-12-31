@@ -6,6 +6,11 @@ interface StateRow extends RowDataPacket {
   state_json: string;
 }
 
+interface UploadRow extends RowDataPacket {
+  mime: string;
+  data: Buffer;
+}
+
 /**
  * Production MySQL Repository (1:1 identical schema & behavior to LocalJsonRepository).
  * Connects via Railway's MYSQL_URL / MYSQLHOST or standard MYSQL_* env vars,
@@ -62,6 +67,15 @@ export class MysqlRepository extends LocalJsonRepository {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    await this.pool.execute(`
+      CREATE TABLE IF NOT EXISTS nearby_ads_uploads (
+        filename VARCHAR(120) PRIMARY KEY,
+        mime VARCHAR(40) NOT NULL,
+        data LONGBLOB NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     const [rows] = await this.pool.query<StateRow[]>(
       'SELECT state_json FROM nearby_ads_state WHERE id = 1 LIMIT 1'
     );
@@ -80,6 +94,27 @@ export class MysqlRepository extends LocalJsonRepository {
       );
       console.log('MySQL repository initialized clean schema & seeded Super Admin + reference data.');
     }
+  }
+
+  async saveUpload(fileName: string, mime: string, data: Buffer): Promise<void> {
+    if (!this.pool) return;
+    await this.pool.execute(
+      'INSERT INTO nearby_ads_uploads (filename, mime, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE mime = VALUES(mime), data = VALUES(data)',
+      [fileName, mime, data]
+    );
+  }
+
+  async getUpload(fileName: string): Promise<{ mime: string; data: Buffer } | null> {
+    if (!this.pool) return null;
+    const [rows] = await this.pool.query<UploadRow[]>(
+      'SELECT mime, data FROM nearby_ads_uploads WHERE filename = ? LIMIT 1',
+      [fileName]
+    );
+    if (rows.length === 0) return null;
+    return {
+      mime: rows[0].mime,
+      data: Buffer.isBuffer(rows[0].data) ? rows[0].data : Buffer.from(rows[0].data),
+    };
   }
 
   protected override persist(nextState: DevDatabaseState = this.state): void {
