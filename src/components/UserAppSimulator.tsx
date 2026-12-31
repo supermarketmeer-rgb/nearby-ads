@@ -83,37 +83,42 @@ export function UserAppSimulator({
     return HILLA_CENTER;
   }, [stores]);
 
+  const PUSH_OPT_OUT_KEY = 'nearby_ads_push_opted_out';
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(initialFallbackCoords);
   const [gpsActive, setGpsActive] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushOptedOut, setPushOptedOut] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(PUSH_OPT_OUT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [pushBusy, setPushBusy] = useState(false);
   const [routeTargetStoreId, setRouteTargetStoreId] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => {
-        if (sub) setPushSubscribed(true);
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleEnableWebPush = async () => {
+  const subscribeToWebPush = async (silent = false) => {
     if (
       typeof window === 'undefined' ||
       !('Notification' in window) ||
       !('serviceWorker' in navigator) ||
       !('PushManager' in window)
     ) {
-      onNotify('المتصفح الحالي لا يدعم إشعارات الخلفية — ثبّت التطبيق على الشاشة الرئيسية أولاً.', 'error');
+      if (!silent) {
+        onNotify('المتصفح الحالي لا يدعم إشعارات الخلفية — ثبّت التطبيق على الشاشة الرئيسية أولاً.', 'error');
+      }
       return;
     }
     setPushBusy(true);
     try {
-      const permission = await Notification.requestPermission();
+      let permission = Notification.permission;
+      if (permission === 'default') {
+        permission = await Notification.requestPermission();
+      }
       if (permission !== 'granted') {
-        onNotify('تم رفض إذن الإشعارات — يرجى السماح بالإشعارات من إعدادات الهاتف.', 'error');
+        if (!silent) {
+          onNotify('يرجى السماح بالإشعارات من إعدادات المتصفح لتلقي العروض.', 'error');
+        }
         return;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -140,14 +145,69 @@ export function UserAppSimulator({
         endpoint: json.endpoint,
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
       });
+      try {
+        window.localStorage.removeItem(PUSH_OPT_OUT_KEY);
+      } catch {
+        // ignore
+      }
+      setPushOptedOut(false);
       setPushSubscribed(true);
-      onNotify('تم تفعيل الإشعارات الفورية بنجاح! ستصلك تنبيهات العروض حتى والتطبيق مغلق.', 'success');
+      if (!silent) {
+        onNotify('تم تفعيل الإشعارات الفورية بنجاح! ستصلك تنبيهات العروض حتى والتطبيق مغلق.', 'success');
+      }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'تعذر تفعيل الإشعارات الفورية.', 'error');
+      if (!silent) {
+        onNotify(err instanceof Error ? err.message : 'تعذر تفعيل الإشعارات الفورية.', 'error');
+      }
     } finally {
       setPushBusy(false);
     }
   };
+
+  const handleToggleWebPush = async () => {
+    if (pushSubscribed) {
+      setPushBusy(true);
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            await api.unsubscribePush(sub.endpoint).catch(() => {});
+            await sub.unsubscribe().catch(() => {});
+          }
+        }
+        try {
+          window.localStorage.setItem(PUSH_OPT_OUT_KEY, '1');
+        } catch {
+          // ignore
+        }
+        setPushOptedOut(true);
+        setPushSubscribed(false);
+        onNotify('تم إيقاف الإشعارات الفورية بناءً على اختيارك.', 'success');
+      } finally {
+        setPushBusy(false);
+      }
+      return;
+    }
+    await subscribeToWebPush(false);
+  };
+
+  // Auto-enable Web Push by default unless the customer explicitly opted out
+  useEffect(() => {
+    if (pushOptedOut) return;
+    void subscribeToWebPush(true);
+
+    // If the browser requires a user tap before showing permission prompt, trigger on first interaction
+    const onFirstTap = () => {
+      if (!pushOptedOut && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        void subscribeToWebPush(true);
+      }
+      window.removeEventListener('pointerdown', onFirstTap);
+    };
+    window.addEventListener('pointerdown', onFirstTap, { once: true });
+    return () => window.removeEventListener('pointerdown', onFirstTap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushOptedOut]);
 
   const requestRealGps = (silent = true) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -385,15 +445,16 @@ export function UserAppSimulator({
               <button
                 type="button"
                 disabled={pushBusy}
-                onClick={() => void handleEnableWebPush()}
+                onClick={() => void handleToggleWebPush()}
+                title={pushSubscribed ? 'اضغط لإيقاف الإشعارات' : 'اضغط لتفعيل الإشعارات'}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   pushSubscribed
-                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                    : 'border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
+                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
                 }`}
               >
                 <Bell className="w-3 h-3" />
-                <span>{pushBusy ? '...' : pushSubscribed ? 'الإشعارات مفعّلة' : 'تفعيل الإشعارات'}</span>
+                <span>{pushBusy ? '...' : pushSubscribed ? 'الإشعارات مفعّلة' : 'الإشعارات متوقفة'}</span>
               </button>
               <button
                 type="button"
