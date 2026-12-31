@@ -269,15 +269,6 @@ export function UserAppSimulator({
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          تطبيق المستخدم (معاينة تفاعلية)
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          تجربة كاملة لتطبيق الهواتف (Android / iOS) مع صندوق إشعارات حي يستقبل مباشرة مخرجات مختبر النطاق الجغرافي.
-        </p>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Mobile Viewport Frame */}
         <div className="lg:col-span-5 mx-auto w-full max-w-[400px] rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden shadow-sm">
