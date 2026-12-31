@@ -26,10 +26,10 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={() => setShowGuide(true)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-950/60 px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-950/60 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
       >
         {isIOS ? <Share2 className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
-        <span>{isIOS ? 'تثبيت على iOS' : 'تثبيت كـ تطبيق'}</span>
+        <span>{isIOS ? 'تثبيت' : 'تثبيت التطبيق'}</span>
       </button>
 
       {showGuide && (
@@ -103,7 +103,7 @@ export function FullscreenToggleButton() {
       type="button"
       onClick={() => void toggle()}
       title={isFullscreen ? 'إنهاء ملء الشاشة (Esc)' : 'وضع ملء الشاشة (F11)'}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+      className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
     >
       {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
       <span className="hidden sm:inline">{isFullscreen ? 'تصغير' : 'ملء الشاشة'}</span>

@@ -104,15 +104,15 @@ export default function App() {
   }, [refresh]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 flex flex-col">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 flex flex-col">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur">
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="mx-auto max-w-[1400px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Zone 1: Brand logo + wordmark */}
           <button
             type="button"
             onClick={() => navigate(isPublicCustomerApp && !currentUser ? ROUTES.mobile : ROUTES.merchant)}
-            className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
           >
             <img src="/pwa-192x192.png" alt="Nearby Ads" className="w-7 h-7 rounded-md object-cover" />
             <span>Nearby Ads</span>
@@ -139,16 +139,18 @@ export default function App() {
           )}
 
           {/* Zone 3: Install + Fullscreen + Dark mode */}
-          <div className="shrink-0 flex items-center gap-2">
+          <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
             <PWAInstallButton />
             <FullscreenToggleButton />
             <button
               type="button"
               onClick={() => setDark((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              aria-label={dark ? 'الوضع الفاتح' : 'الوضع الداكن'}
+              title={dark ? 'الوضع الفاتح' : 'الوضع الداكن'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 sm:px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
             >
               {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{dark ? 'فاتح' : 'داكن'}</span>
+              <span className="hidden sm:inline">{dark ? 'فاتح' : 'داكن'}</span>
             </button>
           </div>
         </div>
