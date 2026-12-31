@@ -10,6 +10,7 @@ import type {
   NotificationEvent,
   Payment,
   PromoRedemption,
+  PushSubscriptionRecord,
   Store,
   StoreBranch,
   StoreCategory,
@@ -138,4 +139,11 @@ export interface DatabaseRepository {
   appendAuditLog(data: Omit<AuditLogEntry, 'id' | 'createdAt'>): Promise<AuditLogEntry>;
   getSettings(): Promise<SystemSettings>;
   updateSettings(patch: Partial<SystemSettings>): Promise<SystemSettings>;
+
+  // Web Push (VAPID + Subscriptions)
+  getVapidKeys(): Promise<{ publicKey: string; privateKey: string } | null>;
+  saveVapidKeys(keys: { publicKey: string; privateKey: string }): Promise<void>;
+  listPushSubscriptions(): Promise<PushSubscriptionRecord[]>;
+  savePushSubscription(sub: Omit<PushSubscriptionRecord, 'createdAt'>): Promise<void>;
+  removePushSubscription(endpoint: string): Promise<void>;
 }

@@ -13,6 +13,7 @@ import type {
   NotificationEvent,
   Payment,
   PromoRedemption,
+  PushSubscriptionRecord,
   Store,
   StoreBranch,
   StoreCategory,
@@ -735,5 +736,45 @@ export class LocalJsonRepository implements DatabaseRepository {
     Object.assign(this.state.settings, patch);
     this.persist();
     return { ...this.state.settings };
+  }
+
+  async getVapidKeys(): Promise<{ publicKey: string; privateKey: string } | null> {
+    return this.state.vapidKeys ? { ...this.state.vapidKeys } : null;
+  }
+
+  async saveVapidKeys(keys: { publicKey: string; privateKey: string }): Promise<void> {
+    this.state.vapidKeys = { ...keys };
+    this.persist();
+  }
+
+  async listPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+    return [...(this.state.pushSubscriptions ?? [])];
+  }
+
+  async savePushSubscription(sub: Omit<PushSubscriptionRecord, 'createdAt'>): Promise<void> {
+    if (!Array.isArray(this.state.pushSubscriptions)) {
+      this.state.pushSubscriptions = [];
+    }
+    const existingIdx = this.state.pushSubscriptions.findIndex((s) => s.endpoint === sub.endpoint);
+    const record: PushSubscriptionRecord = {
+      endpoint: sub.endpoint,
+      keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+      createdAt: new Date().toISOString(),
+    };
+    if (existingIdx >= 0) {
+      this.state.pushSubscriptions[existingIdx] = record;
+    } else {
+      this.state.pushSubscriptions.push(record);
+    }
+    this.persist();
+  }
+
+  async removePushSubscription(endpoint: string): Promise<void> {
+    if (!Array.isArray(this.state.pushSubscriptions)) return;
+    const before = this.state.pushSubscriptions.length;
+    this.state.pushSubscriptions = this.state.pushSubscriptions.filter((s) => s.endpoint !== endpoint);
+    if (this.state.pushSubscriptions.length !== before) {
+      this.persist();
+    }
   }
 }

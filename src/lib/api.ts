@@ -106,6 +106,21 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   bootstrap: () => request<BootstrapResponse>('/api/bootstrap'),
 
+  getPushPublicKey: () =>
+    request<{ publicKey: string; subscribersCount: number }>('/api/push/public-key'),
+
+  subscribePush: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ subscribed: boolean }>('/api/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  unsubscribePush: (endpoint: string) =>
+    request<{ unsubscribed: boolean }>('/api/push/unsubscribe', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+    }),
+
   uploadImage: (dataUrl: string) =>
     request<{ url: string }>('/api/uploads/image', {
       method: 'POST',

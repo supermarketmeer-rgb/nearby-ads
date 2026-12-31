@@ -366,6 +366,15 @@ export interface GeofenceEvaluationResult {
   warnings: string[];
 }
 
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  createdAt: string;
+}
+
 export interface DevDatabaseState {
   meta: {
     schemaVersion: number;
@@ -394,5 +403,7 @@ export interface DevDatabaseState {
   complaints: Complaint[];
   auditLogs: AuditLogEntry[];
   settings: SystemSettings;
+  vapidKeys?: { publicKey: string; privateKey: string };
+  pushSubscriptions?: PushSubscriptionRecord[];
   nextIds: Record<string, number>;
 }

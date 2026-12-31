@@ -5,6 +5,7 @@ import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
+import webpush from 'web-push';
 import { z } from 'zod';
 import { getRepository } from './server/db/index.ts';
 import {
@@ -120,6 +121,56 @@ async function startServer() {
   const repo = getRepository();
   await repo.init?.();
 
+  // Initialize persistent Web Push VAPID keys (stored in MySQL/local DB automatically)
+  let vapidKeys =
+    process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
+      ? {
+          publicKey: process.env.VAPID_PUBLIC_KEY.trim(),
+          privateKey: process.env.VAPID_PRIVATE_KEY.trim(),
+        }
+      : await repo.getVapidKeys();
+  if (!vapidKeys) {
+    vapidKeys = webpush.generateVAPIDKeys();
+    await repo.saveVapidKeys(vapidKeys);
+  }
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || 'mailto:admin@nearbyads.iq',
+    vapidKeys.publicKey,
+    vapidKeys.privateKey
+  );
+
+  const broadcastWebPush = async (payload: { title: string; body: string; url?: string }) => {
+    const subs = await repo.listPushSubscriptions();
+    if (subs.length === 0) return { sent: 0, failed: 0 };
+    let sent = 0;
+    let failed = 0;
+    const bodyStr = JSON.stringify({
+      title: payload.title,
+      body: payload.body,
+      url: payload.url || '/app',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+    });
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: sub.keys },
+            bodyStr
+          );
+          sent += 1;
+        } catch (err) {
+          failed += 1;
+          const status = (err as { statusCode?: number })?.statusCode;
+          if (status === 404 || status === 410) {
+            await repo.removePushSubscription(sub.endpoint);
+          }
+        }
+      })
+    );
+    return { sent, failed };
+  };
+
   app.use(express.json({ limit: '3mb' }));
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -191,6 +242,50 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.send(dbImage.data);
+  });
+
+  // Web Push Subscriptions (works on Android Chrome & iOS 16.4+ installed PWA)
+  app.get('/api/push/public-key', async (_req: Request, res: Response) => {
+    const subs = await repo.listPushSubscriptions();
+    res.json({ publicKey: vapidKeys.publicKey, subscribersCount: subs.length });
+  });
+
+  app.post('/api/push/subscribe', async (req: Request, res: Response) => {
+    const schema = z.object({
+      endpoint: z.string().url(),
+      keys: z.object({
+        p256dh: z.string().min(10),
+        auth: z.string().min(6),
+      }),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'بيانات الاشتراك بالإشعارات غير صالحة.' });
+      return;
+    }
+    await repo.savePushSubscription(parsed.data);
+    try {
+      await webpush.sendNotification(
+        parsed.data,
+        JSON.stringify({
+          title: 'Nearby Ads – تم تفعيل الإشعارات',
+          body: 'ستصلك إشعارات فورية فور نشر أي عرض أو إعلان جديد حتى والتطبيق مغلق.',
+          url: '/app',
+          icon: '/pwa-192x192.png',
+        })
+      );
+    } catch {
+      // Non-fatal if immediate welcome push is throttled
+    }
+    res.status(201).json({ subscribed: true });
+  });
+
+  app.post('/api/push/unsubscribe', async (req: Request, res: Response) => {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    if (endpoint) {
+      await repo.removePushSubscription(endpoint);
+    }
+    res.json({ unsubscribed: true });
   });
 
   // Health & Bootstrap
@@ -1515,6 +1610,18 @@ async function startServer() {
         ? `تغيير حالة الحملة (${updated.nameAr}) إلى ${parsed.data.status}${parsed.data.rejectionReason ? ` — السبب: ${parsed.data.rejectionReason}` : ''}.`
         : `تعديل تفاصيل الحملة (${updated.nameAr}).`,
     });
+    // Automatically broadcast Web Push notification to all subscribed mobile devices when an ad goes live
+    if (parsed.data.status === 'active' && existing.status !== 'active') {
+      const store = await repo.findStoreById(updated.storeId);
+      const pushTitle = store
+        ? `${store.nameAr}${updated.discountText ? ` · ${updated.discountText}` : ''}`
+        : `عرض جديد · Nearby Ads`;
+      const pushBody = updated.titleAr || updated.headlineAr || 'تم نشر إعلان جديد بالقرب منك.';
+      void broadcastWebPush({ title: pushTitle, body: pushBody, url: '/app' }).catch((err) => {
+        console.error('Web Push broadcast failed:', err);
+      });
+    }
+
     res.json({ campaign: updated });
   });
 

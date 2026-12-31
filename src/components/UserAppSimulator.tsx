@@ -85,7 +85,69 @@ export function UserAppSimulator({
 
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(initialFallbackCoords);
   const [gpsActive, setGpsActive] = useState(false);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const [routeTargetStoreId, setRouteTargetStoreId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => {
+        if (sub) setPushSubscribed(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleEnableWebPush = async () => {
+    if (
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      onNotify('المتصفح الحالي لا يدعم إشعارات الخلفية — ثبّت التطبيق على الشاشة الرئيسية أولاً.', 'error');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        onNotify('تم رفض إذن الإشعارات — يرجى السماح بالإشعارات من إعدادات الهاتف.', 'error');
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const { publicKey } = await api.getPushPublicKey();
+      const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+      const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const appServerKey = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i += 1) {
+        appServerKey[i] = rawData.charCodeAt(i);
+      }
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey,
+        });
+      }
+      const json = sub.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error('تعذر قراءة مفاتيح الاشتراك من المتصفح.');
+      }
+      await api.subscribePush({
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      });
+      setPushSubscribed(true);
+      onNotify('تم تفعيل الإشعارات الفورية بنجاح! ستصلك تنبيهات العروض حتى والتطبيق مغلق.', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر تفعيل الإشعارات الفورية.', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const requestRealGps = (silent = true) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -319,7 +381,20 @@ export function UserAppSimulator({
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">الإعلانات القريبة</div>
               <div className="text-[11px] text-slate-500">العروض القريبة · العراق</div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={() => void handleEnableWebPush()}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                  pushSubscribed
+                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                    : 'border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
+                }`}
+              >
+                <Bell className="w-3 h-3" />
+                <span>{pushBusy ? '...' : pushSubscribed ? 'الإشعارات مفعّلة' : 'تفعيل الإشعارات'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -336,9 +411,6 @@ export function UserAppSimulator({
                   </span>
                 )}
               </button>
-              <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400">
-                {userPrefs.nearbyAdsEnabled && userPrefs.locationConsentGranted ? 'الموقع مفعّل' : 'متوقف'}
-              </span>
             </div>
           </div>
 
