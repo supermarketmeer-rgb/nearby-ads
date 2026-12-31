@@ -690,7 +690,7 @@ export function UserAppSimulator({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full max-w-full overflow-x-hidden">
       <div className="mx-auto w-full max-w-[440px]">
         {/* Mobile Viewport Frame */}
         <div className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden shadow-sm">
@@ -735,7 +735,7 @@ export function UserAppSimulator({
           </div>
 
           {/* Mobile Body */}
-          <div className="p-4 h-[520px] overflow-y-auto space-y-3">
+          <div className="p-3 sm:p-4 h-[520px] overflow-y-auto overflow-x-hidden space-y-3">
             {detailCampaign && detailStore ? (
               <div className="space-y-3">
                 <button
@@ -1310,6 +1310,37 @@ export function UserAppSimulator({
                               {cd.text}
                             </span>
                           </div>
+                          <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleWalletPass(camp, store);
+                              }}
+                              className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                                isInWallet(camp.id)
+                                  ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                  : 'border-teal-600 bg-teal-50/70 text-teal-800 hover:bg-teal-100 dark:border-teal-700 dark:bg-teal-950/30 dark:text-teal-300'
+                              }`}
+                            >
+                              <Wallet className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{isInWallet(camp.id) ? 'في محفظتي ✓' : 'حفظ في محفظتي'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={walletDownloadingId === camp.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void downloadWalletPassPng(buildWalletPassFromCampaign(camp, store));
+                              }}
+                              className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-500 text-slate-800 dark:text-slate-100 px-2 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                            >
+                              <Download className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                              <span className="truncate">
+                                {walletDownloadingId === camp.id ? 'جارٍ التجهيز...' : 'حفظ البطاقة كصورة'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -1698,7 +1729,7 @@ export function UserAppSimulator({
                   setPhoneTab(item.id as typeof phoneTab);
                   setSelectedCampaignId(null);
                 }}
-                className={`py-2.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-0.5 text-[10px] sm:text-[11px] font-medium transition-colors truncate ${
                   phoneTab === item.id
                     ? 'text-teal-700 dark:text-teal-400 border-t-2 border-teal-700'
                     : 'text-slate-500 dark:text-slate-400'

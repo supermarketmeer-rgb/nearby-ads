@@ -195,7 +195,11 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-6 sm:py-8">
+      <main
+        className={`flex-1 mx-auto w-full max-w-[1400px] overflow-x-hidden ${
+          isPublicCustomerApp ? 'px-2 sm:px-6 py-3 sm:py-8' : 'px-4 sm:px-6 py-6 sm:py-8'
+        }`}
+      >
         {isAuthPage ? (
           <MerchantAuthPage
             mode={authMode}
