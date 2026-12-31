@@ -1,12 +1,16 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
-import webpush from 'web-push';
+import type WebPushType from 'web-push';
 import { z } from 'zod';
+
+const requireCjs = createRequire(path.resolve(process.cwd(), 'package.json'));
+const webpush = requireCjs('web-push') as typeof WebPushType;
 import { getRepository } from './server/db/index.ts';
 import {
   hashPassword,
