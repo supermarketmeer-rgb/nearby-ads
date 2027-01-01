@@ -932,7 +932,7 @@ export function UserAppSimulator({
                   </button>
                 </div>
 
-                {(isAndroidDevice || googleWalletEnabled) && (
+                {(isAndroidDevice && googleWalletEnabled) && (
                   <button
                     type="button"
                     disabled={googleWalletBusyId === detailCampaign.id}
@@ -1806,7 +1806,7 @@ export function UserAppSimulator({
                               إزالة
                             </button>
                           </div>
-                          {(isAndroidDevice || googleWalletEnabled) && (
+                          {(isAndroidDevice && googleWalletEnabled) && (
                             <button
                               type="button"
                               disabled={googleWalletBusyId === pass.campaignId}
