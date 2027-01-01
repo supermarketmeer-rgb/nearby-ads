@@ -371,6 +371,35 @@ export function UserAppSimulator({
     }
   });
   const [walletDownloadingId, setWalletDownloadingId] = useState<number | null>(null);
+  const [googleWalletBusyId, setGoogleWalletBusyId] = useState<number | null>(null);
+  const [googleWalletEnabled, setGoogleWalletEnabled] = useState(false);
+  const isAndroidDevice = useMemo(
+    () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent),
+    []
+  );
+
+  useEffect(() => {
+    void api
+      .getWalletStatus()
+      .then((res) => setGoogleWalletEnabled(Boolean(res.googleWalletEnabled)))
+      .catch(() => {});
+  }, []);
+
+  const handleSaveToGoogleWallet = async (campaignId: number) => {
+    setGoogleWalletBusyId(campaignId);
+    try {
+      const { saveUrl } = await api.createGoogleWalletSaveLink({ campaignId, customerId });
+      window.open(saveUrl, '_blank', 'noopener,noreferrer');
+      onNotify('جارٍ فتح Google Wallet لحفظ البطاقة...', 'success');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'تعذر الاتصال بخدمة Google Wallet حالياً.',
+        'error'
+      );
+    } finally {
+      setGoogleWalletBusyId(null);
+    }
+  };
 
   const persistWalletPasses = (next: WalletPassItem[]) => {
     setWalletPasses(next);
@@ -902,6 +931,22 @@ export function UserAppSimulator({
                     {walletDownloadingId === detailCampaign.id ? 'جارٍ التجهيز...' : 'حفظ البطاقة كصورة'}
                   </button>
                 </div>
+
+                {(isAndroidDevice || googleWalletEnabled) && (
+                  <button
+                    type="button"
+                    disabled={googleWalletBusyId === detailCampaign.id}
+                    onClick={() => void handleSaveToGoogleWallet(detailCampaign.id)}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60"
+                  >
+                    <Wallet className="w-3.5 h-3.5 text-emerald-400 dark:text-teal-700" />
+                    <span>
+                      {googleWalletBusyId === detailCampaign.id
+                        ? 'جارٍ تجهيز بطاقة Google Wallet...'
+                        : 'إضافة إلى Google Wallet (أندرويد)'}
+                    </span>
+                  </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1761,6 +1806,21 @@ export function UserAppSimulator({
                               إزالة
                             </button>
                           </div>
+                          {(isAndroidDevice || googleWalletEnabled) && (
+                            <button
+                              type="button"
+                              disabled={googleWalletBusyId === pass.campaignId}
+                              onClick={() => void handleSaveToGoogleWallet(pass.campaignId)}
+                              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 py-1.5 px-2.5 text-[11px] font-semibold disabled:opacity-60"
+                            >
+                              <Wallet className="w-3.5 h-3.5 text-emerald-400 dark:text-teal-700" />
+                              <span>
+                                {googleWalletBusyId === pass.campaignId
+                                  ? 'جارٍ التجهيز...'
+                                  : 'إضافة إلى Google Wallet'}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       );
                     })

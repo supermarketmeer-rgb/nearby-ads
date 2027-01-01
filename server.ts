@@ -303,6 +303,158 @@ async function startServer() {
     res.json({ unsubscribed: true });
   });
 
+  // Google Wallet (Android) Save-Link Generator (RS256 JWT via native Node crypto, zero extra deps)
+  // Apple Wallet (.pkpass) can be plugged in alongside this once an Apple Developer cert is added.
+  const parseGoogleServiceAccount = (): { client_email: string; private_key: string } | null => {
+    const raw = (process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_JSON || '').trim();
+    if (!raw) return null;
+    try {
+      const jsonStr = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
+      const parsed = JSON.parse(jsonStr) as { client_email?: string; private_key?: string };
+      if (!parsed.client_email || !parsed.private_key) return null;
+      return {
+        client_email: parsed.client_email,
+        private_key: parsed.private_key.replace(/\\n/g, '\n'),
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const toBase64Url = (input: string | Buffer): string =>
+    Buffer.from(input)
+      .toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+
+  app.get('/api/wallet/status', (_req: Request, res: Response) => {
+    const issuerId = (process.env.GOOGLE_WALLET_ISSUER_ID || '').trim();
+    const sa = parseGoogleServiceAccount();
+    res.json({
+      googleWalletEnabled: Boolean(issuerId && sa),
+      appleWalletEnabled: false,
+    });
+  });
+
+  app.post('/api/wallet/google/save-link', async (req: Request, res: Response) => {
+    const issuerId = (process.env.GOOGLE_WALLET_ISSUER_ID || '').trim();
+    const sa = parseGoogleServiceAccount();
+    if (!issuerId || !sa) {
+      res.status(503).json({
+        error:
+          'خدمة Google Wallet جاهزة برمجياً وبانتظار إضافة GOOGLE_WALLET_ISSUER_ID و GOOGLE_WALLET_SERVICE_ACCOUNT_JSON في إعدادات الخادم (Railway).',
+      });
+      return;
+    }
+
+    const schema = z.object({
+      campaignId: z.number().int().positive(),
+      customerId: z.string().trim().max(40).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'بيانات البطاقة غير صالحة.' });
+      return;
+    }
+
+    const campaign = await repo.findCampaignById(parsed.data.campaignId);
+    if (!campaign) {
+      res.status(404).json({ error: 'العرض غير موجود.' });
+      return;
+    }
+    const store = await repo.findStoreById(campaign.storeId);
+    if (!store) {
+      res.status(404).json({ error: 'المتجر غير موجود.' });
+      return;
+    }
+
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || 'nearby-ads-production.up.railway.app';
+    const origin = `${proto}://${host}`;
+
+    const cleanCustomer = (parsed.data.customerId || 'GUEST').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
+    const cleanPromo = (campaign.promoCode || 'OFFER').trim().toUpperCase();
+    const qrToken = `NEARBY:${campaign.id}:${cleanPromo}:${cleanCustomer}`;
+    const classId = `${issuerId}.nearby_ads_voucher_class`;
+    const objectId = `${issuerId}.nearby_${campaign.id}_${cleanCustomer}`;
+
+    const header = { alg: 'RS256', typ: 'JWT' };
+    const claims = {
+      iss: sa.client_email,
+      aud: 'google',
+      typ: 'savetowallet',
+      iat: Math.floor(Date.now() / 1000),
+      origins: [origin],
+      payload: {
+        genericClasses: [
+          {
+            id: classId,
+            classTemplateInfo: {
+              cardTemplateOverride: {
+                cardRowTemplateInfos: [
+                  {
+                    twoItems: {
+                      startItem: {
+                        firstValue: { fields: [{ fieldPath: "object.textModulesData['promo_code']" }] },
+                      },
+                      endItem: {
+                        firstValue: { fields: [{ fieldPath: "object.textModulesData['valid_until']" }] },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+        genericObjects: [
+          {
+            id: objectId,
+            classId,
+            state: 'ACTIVE',
+            hexBackgroundColor: '#0f766e',
+            logo: {
+              sourceUri: { uri: `${origin}/pwa-192x192.png` },
+              contentDescription: { defaultValue: { language: 'ar', value: 'Nearby Ads' } },
+            },
+            cardTitle: { defaultValue: { language: 'ar', value: store.nameAr } },
+            subheader: {
+              defaultValue: {
+                language: 'ar',
+                value: campaign.discountText?.trim() || 'Nearby Ads — عرض قريب',
+              },
+            },
+            header: { defaultValue: { language: 'ar', value: campaign.titleAr } },
+            barcode: {
+              type: 'QR_CODE',
+              value: qrToken,
+              alternateText: cleanPromo,
+            },
+            textModulesData: [
+              { id: 'promo_code', header: 'رمز الخصم', body: cleanPromo },
+              { id: 'valid_until', header: 'صالح حتى', body: campaign.endDate },
+              { id: 'customer_id', header: 'رقم العضوية', body: cleanCustomer },
+            ],
+          },
+        ],
+      },
+    };
+
+    try {
+      const signingInput = `${toBase64Url(JSON.stringify(header))}.${toBase64Url(JSON.stringify(claims))}`;
+      const signer = crypto.createSign('RSA-SHA256');
+      signer.update(signingInput);
+      signer.end();
+      const signature = signer.sign(sa.private_key);
+      const jwt = `${signingInput}.${toBase64Url(signature)}`;
+      res.json({ saveUrl: `https://pay.google.com/gp/v/save/${jwt}` });
+    } catch (err) {
+      console.error('Google Wallet JWT signing failed:', err);
+      res.status(500).json({ error: 'تعذر توقيع بطاقة Google Wallet — تحقق من صحة المفتاح الخاص.' });
+    }
+  });
+
   // Health & Bootstrap
   app.get('/api/bootstrap', async (_req: Request, res: Response) => {
     try {

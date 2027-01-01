@@ -125,6 +125,15 @@ export const api = {
       body: JSON.stringify({ endpoint }),
     }),
 
+  getWalletStatus: () =>
+    request<{ googleWalletEnabled: boolean; appleWalletEnabled: boolean }>('/api/wallet/status'),
+
+  createGoogleWalletSaveLink: (body: { campaignId: number; customerId?: string }) =>
+    request<{ saveUrl: string }>('/api/wallet/google/save-link', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   uploadImage: (dataUrl: string) =>
     request<{ url: string }>('/api/uploads/image', {
       method: 'POST',
