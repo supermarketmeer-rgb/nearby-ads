@@ -158,6 +158,7 @@ export interface Campaign {
   status: CampaignStatus;
   rejectionReason?: string;
   maxRedemptions?: number;
+  audienceMode?: 'all' | 'returning_customers';
   minPurchases?: number;
   minPurchasesWindowDays?: number;
   stats: {
@@ -372,6 +373,7 @@ export interface PushSubscriptionRecord {
     p256dh: string;
     auth: string;
   };
+  customerId?: string;
   createdAt: string;
 }
 

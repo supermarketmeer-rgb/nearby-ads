@@ -158,6 +158,7 @@ export function MerchantPortal({
   const [campRadius, setCampRadius] = useState(200);
   const [campBudget, setCampBudget] = useState(75000);
   const [campMaxRedemptions, setCampMaxRedemptions] = useState(0);
+  const [campAudienceMode, setCampAudienceMode] = useState<'all' | 'returning_customers'>('all');
   const [campMinPurchases, setCampMinPurchases] = useState(0);
   const [campMinPurchasesWindowDays, setCampMinPurchasesWindowDays] = useState(0);
   const [campStart, setCampStart] = useState(new Date().toISOString().slice(0, 10));
@@ -380,6 +381,7 @@ export function MerchantPortal({
     setCampRadius(200);
     setCampBudget(75000);
     setCampMaxRedemptions(0);
+    setCampAudienceMode('all');
     setCampMinPurchases(0);
     setCampMinPurchasesWindowDays(0);
     setCampStart(new Date().toISOString().slice(0, 10));
@@ -402,6 +404,9 @@ export function MerchantPortal({
     setCampRadius(camp.radiusMeters);
     setCampBudget(camp.budgetIqd);
     setCampMaxRedemptions(camp.maxRedemptions ?? 0);
+    setCampAudienceMode(
+      camp.audienceMode ?? ((camp.minPurchases ?? 0) > 0 ? 'returning_customers' : 'all')
+    );
     setCampMinPurchases(camp.minPurchases ?? 0);
     setCampMinPurchasesWindowDays(camp.minPurchasesWindowDays ?? 0);
     setCampStart(new Date().toISOString().slice(0, 10));
@@ -425,6 +430,9 @@ export function MerchantPortal({
     setCampRadius(camp.radiusMeters);
     setCampBudget(camp.budgetIqd);
     setCampMaxRedemptions(camp.maxRedemptions ?? 0);
+    setCampAudienceMode(
+      camp.audienceMode ?? ((camp.minPurchases ?? 0) > 0 ? 'returning_customers' : 'all')
+    );
     setCampMinPurchases(camp.minPurchases ?? 0);
     setCampMinPurchasesWindowDays(camp.minPurchasesWindowDays ?? 0);
     setCampStart(camp.startDate);
@@ -451,9 +459,13 @@ export function MerchantPortal({
         radiusMeters: Number(campRadius),
         budgetIqd: Number(campBudget),
         maxRedemptions: Math.max(0, Math.floor(Number(campMaxRedemptions) || 0)),
-        minPurchases: Math.max(0, Math.floor(Number(campMinPurchases) || 0)),
+        audienceMode: campAudienceMode,
+        minPurchases:
+          campAudienceMode === 'returning_customers'
+            ? Math.max(1, Math.floor(Number(campMinPurchases) || 1))
+            : 0,
         minPurchasesWindowDays:
-          Number(campMinPurchases) > 0
+          campAudienceMode === 'returning_customers'
             ? Math.max(0, Math.floor(Number(campMinPurchasesWindowDays) || 0))
             : 0,
         startDate: campStart,
@@ -1278,33 +1290,78 @@ export function MerchantPortal({
                     />
                   </div>
                   <div className="flex items-center gap-2">
-                    <label className="text-xs text-slate-600 dark:text-slate-400">شرط المشتريات:</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={campMinPurchases}
-                      onChange={(e) => setCampMinPurchases(Number(e.target.value))}
-                      title="0 = للجميع، أو أدخل مثل 4 للزبائن ذوي 4 مشتريات فأكثر"
-                      placeholder="0 = للجميع"
-                      className="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-mono tabular-nums"
-                    />
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300">الجمهور المستهدف:</label>
+                    <select
+                      value={campAudienceMode}
+                      onChange={(e) => {
+                        const mode = e.target.value as 'all' | 'returning_customers';
+                        setCampAudienceMode(mode);
+                        if (mode === 'returning_customers' && campMinPurchases < 1) {
+                          setCampMinPurchases(5);
+                        } else if (mode === 'all') {
+                          setCampMinPurchases(0);
+                          setCampMinPurchasesWindowDays(0);
+                        }
+                      }}
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-medium"
+                    >
+                      <option value="all">الكل بدون استثناء (جميع الزبائن)</option>
+                      <option value="returning_customers">زبائن محددون حسب عدد الزيارات (إعلان حصري)</option>
+                    </select>
                   </div>
-                  {campMinPurchases > 0 && (
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs text-slate-600 dark:text-slate-400">خلال فترة:</label>
-                      <select
-                        value={campMinPurchasesWindowDays}
-                        onChange={(e) => setCampMinPurchasesWindowDays(Number(e.target.value))}
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
-                      >
-                        <option value={0}>كل الفترات</option>
-                        <option value={30}>آخر شهر (30 يوماً)</option>
-                        <option value={90}>آخر 3 أشهر (90 يوماً)</option>
-                        <option value={180}>آخر 6 أشهر (180 يوماً)</option>
-                        <option value={365}>آخر سنة (365 يوماً)</option>
-                      </select>
-                    </div>
+                  {campAudienceMode === 'returning_customers' && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs text-slate-600 dark:text-slate-400">عدد الزيارات (فأكثر):</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={campMinPurchases}
+                          onChange={(e) => setCampMinPurchases(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-20 rounded-lg border border-teal-400 dark:border-teal-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs text-slate-600 dark:text-slate-400">خلال فترة:</label>
+                        <select
+                          value={campMinPurchasesWindowDays}
+                          onChange={(e) => setCampMinPurchasesWindowDays(Number(e.target.value))}
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                        >
+                          <option value={0}>كل الفترات</option>
+                          <option value={30}>آخر شهر (30 يوماً)</option>
+                          <option value={90}>آخر 3 أشهر (90 يوماً)</option>
+                          <option value={180}>آخر 6 أشهر (180 يوماً)</option>
+                          <option value={365}>آخر سنة (365 يوماً)</option>
+                        </select>
+                      </div>
+                      {activeStore && (() => {
+                        const cutoffMs =
+                          campMinPurchasesWindowDays > 0
+                            ? Date.now() - campMinPurchasesWindowDays * 86400000
+                            : 0;
+                        const counts = new Map<string, number>();
+                        for (const r of promoRedemptions) {
+                          if (r.storeId !== activeStore.id || !r.customerRef) continue;
+                          if (cutoffMs > 0) {
+                            const t = new Date(r.redeemedAt).getTime();
+                            if (!Number.isFinite(t) || t < cutoffMs) continue;
+                          }
+                          const key = r.customerRef.trim().toLowerCase();
+                          counts.set(key, (counts.get(key) ?? 0) + 1);
+                        }
+                        let eligibleCount = 0;
+                        for (const c of counts.values()) {
+                          if (c >= Math.max(1, campMinPurchases)) eligibleCount += 1;
+                        }
+                        return (
+                          <span className="inline-flex items-center rounded-full border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                            المؤهلون حالياً: {eligibleCount} زبون
+                          </span>
+                        );
+                      })()}
+                    </>
                   )}
                   <div className="flex items-center gap-2">
                     <label className="text-xs text-slate-600 dark:text-slate-400">الميزانية (د.ع):</label>

@@ -143,8 +143,14 @@ async function startServer() {
     vapidKeys.privateKey
   );
 
-  const broadcastWebPush = async (payload: { title: string; body: string; url?: string }) => {
-    const subs = await repo.listPushSubscriptions();
+  const broadcastWebPush = async (
+    payload: { title: string; body: string; url?: string },
+    eligibleCustomerIds?: Set<string> | null
+  ) => {
+    const allSubs = await repo.listPushSubscriptions();
+    const subs = eligibleCustomerIds
+      ? allSubs.filter((s) => s.customerId && eligibleCustomerIds.has(s.customerId.trim().toLowerCase()))
+      : allSubs;
     if (subs.length === 0) return { sent: 0, failed: 0 };
     let sent = 0;
     let failed = 0;
@@ -261,25 +267,30 @@ async function startServer() {
         p256dh: z.string().min(10),
         auth: z.string().min(6),
       }),
+      customerId: z.string().trim().max(60).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'بيانات الاشتراك بالإشعارات غير صالحة.' });
       return;
     }
+    const existingSubs = await repo.listPushSubscriptions();
+    const alreadyRegistered = existingSubs.some((s) => s.endpoint === parsed.data.endpoint);
     await repo.savePushSubscription(parsed.data);
-    try {
-      await webpush.sendNotification(
-        parsed.data,
-        JSON.stringify({
-          title: 'Nearby Ads – تم تفعيل الإشعارات',
-          body: 'ستصلك إشعارات فورية فور نشر أي عرض أو إعلان جديد حتى والتطبيق مغلق.',
-          url: '/app',
-          icon: '/pwa-192x192.png',
-        })
-      );
-    } catch {
-      // Non-fatal if immediate welcome push is throttled
+    if (!alreadyRegistered) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: parsed.data.endpoint, keys: parsed.data.keys },
+          JSON.stringify({
+            title: 'Nearby Ads – تم تفعيل الإشعارات',
+            body: 'ستصلك إشعارات فورية فور نشر أي عرض أو إعلان جديد حتى والتطبيق مغلق.',
+            url: '/app',
+            icon: '/pwa-192x192.png',
+          })
+        );
+      } catch {
+        // Non-fatal if immediate welcome push is throttled
+      }
     }
     res.status(201).json({ subscribed: true });
   });
@@ -1495,6 +1506,7 @@ async function startServer() {
       priorityScore: z.number().int().min(1).max(3).default(2),
       cooldownMinutes: z.number().int().min(15).max(2880).default(240),
       maxRedemptions: z.number().int().min(0).max(100000).optional(),
+      audienceMode: z.enum(['all', 'returning_customers']).optional(),
       minPurchases: z.number().int().min(0).max(100).optional(),
       minPurchasesWindowDays: z.number().int().min(0).max(3650).optional(),
       startDate: z.string().min(8),
@@ -1554,6 +1566,7 @@ async function startServer() {
       priorityScore: z.number().int().min(1).max(3).optional(),
       cooldownMinutes: z.number().int().min(15).max(2880).optional(),
       maxRedemptions: z.number().int().min(0).max(100000).optional(),
+      audienceMode: z.enum(['all', 'returning_customers']).optional(),
       minPurchases: z.number().int().min(0).max(100).optional(),
       minPurchasesWindowDays: z.number().int().min(0).max(3650).optional(),
       status: z.enum(['draft', 'pending_review', 'active', 'paused', 'rejected', 'ended']).optional(),
@@ -1614,14 +1627,41 @@ async function startServer() {
         ? `تغيير حالة الحملة (${updated.nameAr}) إلى ${parsed.data.status}${parsed.data.rejectionReason ? ` — السبب: ${parsed.data.rejectionReason}` : ''}.`
         : `تعديل تفاصيل الحملة (${updated.nameAr}).`,
     });
-    // Automatically broadcast Web Push notification to all subscribed mobile devices when an ad goes live
+    // Automatically broadcast Web Push notification when an ad goes live (filtered if targeted to returning customers)
     if (parsed.data.status === 'active' && existing.status !== 'active') {
       const store = await repo.findStoreById(updated.storeId);
       const pushTitle = store
         ? `${store.nameAr}${updated.discountText ? ` · ${updated.discountText}` : ''}`
         : `عرض جديد · Nearby Ads`;
       const pushBody = updated.titleAr || updated.headlineAr || 'تم نشر إعلان جديد بالقرب منك.';
-      void broadcastWebPush({ title: pushTitle, body: pushBody, url: '/app' }).catch((err) => {
+
+      let eligibleCustomerIds: Set<string> | null = null;
+      if (updated.audienceMode === 'returning_customers' && (updated.minPurchases ?? 0) > 0) {
+        const storeRedemptions = await repo.listPromoRedemptions(updated.storeId);
+        const windowDays =
+          updated.minPurchasesWindowDays && updated.minPurchasesWindowDays > 0
+            ? updated.minPurchasesWindowDays
+            : 0;
+        const cutoffMs = windowDays > 0 ? Date.now() - windowDays * 86400000 : 0;
+        const counts = new Map<string, number>();
+        for (const r of storeRedemptions) {
+          if (!r.customerRef) continue;
+          if (cutoffMs > 0) {
+            const t = new Date(r.redeemedAt).getTime();
+            if (!Number.isFinite(t) || t < cutoffMs) continue;
+          }
+          const key = r.customerRef.trim().toLowerCase();
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        eligibleCustomerIds = new Set<string>();
+        for (const [custKey, cnt] of counts.entries()) {
+          if (cnt >= (updated.minPurchases ?? 1)) {
+            eligibleCustomerIds.add(custKey);
+          }
+        }
+      }
+
+      void broadcastWebPush({ title: pushTitle, body: pushBody, url: '/app' }, eligibleCustomerIds).catch((err) => {
         console.error('Web Push broadcast failed:', err);
       });
     }
@@ -1694,7 +1734,9 @@ async function startServer() {
     }
 
     const raw = parsed.data.codeOrToken.trim();
-    const tokenMatch = /^NEARBY:(\d+):([A-Za-z0-9_-]+)$/i.exec(raw);
+    const tokenMatch = /^NEARBY:(\d+):([A-Za-z0-9_-]+)(?::([A-Za-z0-9_-]{3,40}))?$/i.exec(raw);
+    const tokenCustomerId = tokenMatch?.[3]?.trim() || undefined;
+    const effectiveCustomerRef = parsed.data.customerRef?.trim() || tokenCustomerId || undefined;
     const [campaigns, stores, existingRedemptions] = await Promise.all([
       repo.listCampaigns(),
       repo.listStores(),
@@ -1762,11 +1804,11 @@ async function startServer() {
     }
 
     // Loyalty / VIP eligibility check: Minimum prior purchases at this store
-    const normalizedRef = parsed.data.customerRef?.trim().toLowerCase();
+    const normalizedRef = effectiveCustomerRef?.toLowerCase();
     if (campaign.minPurchases && campaign.minPurchases > 0) {
       if (!normalizedRef) {
         res.status(400).json({
-          error: `هذا العرض يتطلب ${campaign.minPurchases} مشتريات سابقة على الأقل — يرجى إدخال رقم/مرجع الزبون للتحقق من أهليته.`,
+          error: `هذا العرض يتطلب ${campaign.minPurchases} زيارات/مشتريات سابقة على الأقل — يرجى مسح رمز QR الخاص بالزبون أو إدخال رقمه للتحقق من أهليته.`,
         });
         return;
       }
@@ -1787,7 +1829,7 @@ async function startServer() {
         const remaining = campaign.minPurchases - customerStorePurchases;
         const windowLabel = windowDays > 0 ? ` خلال آخر ${windowDays} يوماً` : '';
         res.status(409).json({
-          error: `الزبون (${parsed.data.customerRef}) لديه ${customerStorePurchases} مشتريات فقط في هذا المتجر${windowLabel}؛ هذا العرض يتطلب ${campaign.minPurchases} مشتريات فأكثر (متبقي ${remaining}).`,
+          error: `الزبون (${effectiveCustomerRef}) لديه ${customerStorePurchases} زيارات فقط في هذا المتجر${windowLabel}؛ هذا العرض يتطلب ${campaign.minPurchases} زيارات فأكثر (متبقي ${remaining}).`,
         });
         return;
       }
@@ -1804,15 +1846,15 @@ async function startServer() {
         res.status(409).json({
           error:
             campaign.minPurchases && campaign.minPurchases > 0
-              ? `استفاد الزبون (${parsed.data.customerRef}) من عرض الولاء هذا مسبقاً.`
-              : `تم استخدام هذا المرجع/الزبون (${parsed.data.customerRef}) مسبقاً اليوم لهذه الحملة.`,
+              ? `استفاد الزبون (${effectiveCustomerRef}) من عرض الولاء هذا مسبقاً.`
+              : `تم استخدام هذا المرجع/الزبون (${effectiveCustomerRef}) مسبقاً اليوم لهذه الحملة.`,
         });
         return;
       }
     }
 
     const updatedCampaign = await repo.incrementCampaignStat(campaign.id, 'redemptions');
-    const normalizedToken = `NEARBY:${campaign.id}:${campaign.promoCode.trim().toUpperCase()}`;
+    const normalizedToken = `NEARBY:${campaign.id}:${campaign.promoCode.trim().toUpperCase()}${effectiveCustomerRef ? `:${effectiveCustomerRef}` : ''}`;
     const discountAmountIqd =
       typeof parsed.data.discountAmountIqd === 'number' && parsed.data.discountAmountIqd > 0
         ? Math.round(parsed.data.discountAmountIqd)
@@ -1827,14 +1869,14 @@ async function startServer() {
       token: normalizedToken,
       discountText: campaign.discountText,
       discountAmountIqd,
-      customerRef: parsed.data.customerRef || undefined,
+      customerRef: effectiveCustomerRef,
       note: parsed.data.note || undefined,
     });
 
     // Automatically stamp the customer's digital loyalty card for this store
     const loyaltyCard = await repo.upsertLoyaltyStamp(
       store.id,
-      parsed.data.customerRef || 'walk-in-user',
+      effectiveCustomerRef || 'walk-in-user',
       1,
       5
     );

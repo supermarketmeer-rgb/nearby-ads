@@ -5,6 +5,7 @@ import type {
   Campaign,
   LoyaltyCard,
   NotificationEvent,
+  PromoRedemption,
   Store,
   StoreCategory,
   StoreReview,
@@ -45,6 +46,30 @@ function formatCountdownAr(endDate: string, nowMs: number): { text: string; urge
 
 const FAV_STORAGE_KEY = 'nearby_ads_fav_ids';
 const WALLET_STORAGE_KEY = 'nearby_ads_wallet_passes';
+const CUSTOMER_ID_STORAGE_KEY = 'nearby_ads_customer_id';
+
+function getOrCreateCustomerId(): string {
+  const generate = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'CUST-';
+    for (let i = 0; i < 6; i += 1) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return code;
+  };
+  if (typeof window === 'undefined') return generate();
+  try {
+    const existing = window.localStorage.getItem(CUSTOMER_ID_STORAGE_KEY);
+    if (existing && /^CUST-[A-Z0-9]{4,12}$/i.test(existing.trim())) {
+      return existing.trim().toUpperCase();
+    }
+    const fresh = generate();
+    window.localStorage.setItem(CUSTOMER_ID_STORAGE_KEY, fresh);
+    return fresh;
+  } catch {
+    return generate();
+  }
+}
 
 interface WalletPassItem {
   campaignId: number;
@@ -111,6 +136,7 @@ interface UserAppSimulatorProps {
   categories: StoreCategory[];
   userPrefs: UserPrivacyPreferences;
   notificationEvents: NotificationEvent[];
+  promoRedemptions?: PromoRedemption[];
   reviews?: StoreReview[];
   loyaltyCards?: LoyaltyCard[];
   onRefresh: () => Promise<void>;
@@ -123,11 +149,13 @@ export function UserAppSimulator({
   categories,
   userPrefs,
   notificationEvents,
+  promoRedemptions = [],
   reviews = [],
   loyaltyCards = [],
   onRefresh,
   onNotify,
 }: UserAppSimulatorProps) {
+  const [customerId] = useState<string>(() => getOrCreateCustomerId());
   const [phoneTab, setPhoneTab] = useState<'map' | 'offers' | 'inbox' | 'saved' | 'privacy'>('offers');
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [reportingId, setReportingId] = useState<number | null>(null);
@@ -205,6 +233,7 @@ export function UserAppSimulator({
       await api.subscribePush({
         endpoint: json.endpoint,
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        customerId,
       });
       try {
         window.localStorage.removeItem(PUSH_OPT_OUT_KEY);
@@ -352,6 +381,9 @@ export function UserAppSimulator({
     }
   };
 
+  const buildVoucherToken = (camp: Campaign) =>
+    `NEARBY:${camp.id}:${(camp.promoCode || 'OFFER').toUpperCase()}:${customerId}`;
+
   const buildWalletPassFromCampaign = (camp: Campaign, store: Store): WalletPassItem => ({
     campaignId: camp.id,
     storeId: store.id,
@@ -359,7 +391,7 @@ export function UserAppSimulator({
     titleAr: camp.titleAr,
     discountText: camp.discountText ?? '',
     promoCode: camp.promoCode ?? '',
-    token: `NEARBY:${camp.id}:${(camp.promoCode || '').toUpperCase()}`,
+    token: buildVoucherToken(camp),
     endDate: camp.endDate,
     savedAt: new Date().toISOString(),
   });
@@ -539,6 +571,54 @@ export function UserAppSimulator({
     return Array.from(new Set([...userPrefs.savedCampaignIds, ...localFavIds]));
   }, [userPrefs.savedCampaignIds, localFavIds]);
 
+  const myRedemptions = useMemo(() => {
+    const idLower = customerId.toLowerCase();
+    return promoRedemptions.filter(
+      (r) => r.customerRef && r.customerRef.trim().toLowerCase() === idLower
+    );
+  }, [promoRedemptions, customerId]);
+
+  const myLoyaltyCards = useMemo(() => {
+    const idLower = customerId.toLowerCase();
+    return loyaltyCards.filter((lc) => lc.customerRef.trim().toLowerCase() === idLower);
+  }, [loyaltyCards, customerId]);
+
+  const myTotalRewardsClaimed = useMemo(
+    () => myLoyaltyCards.reduce((sum, lc) => sum + (lc.rewardsClaimed ?? 0), 0),
+    [myLoyaltyCards]
+  );
+
+  const getMyStoreVisits = (storeId: number, windowDays = 0): number => {
+    const cutoffMs = windowDays > 0 ? Date.now() - windowDays * 86400000 : 0;
+    return myRedemptions.filter((r) => {
+      if (r.storeId !== storeId) return false;
+      if (cutoffMs > 0) {
+        const t = new Date(r.redeemedAt).getTime();
+        if (!Number.isFinite(t) || t < cutoffMs) return false;
+      }
+      return true;
+    }).length;
+  };
+
+  const myStoreVisitSummary = useMemo(() => {
+    const map = new Map<number, { storeId: number; storeNameAr: string; visits: number; lastVisit: string }>();
+    for (const r of myRedemptions) {
+      const existing = map.get(r.storeId);
+      if (!existing) {
+        map.set(r.storeId, {
+          storeId: r.storeId,
+          storeNameAr: r.storeNameAr,
+          visits: 1,
+          lastVisit: r.redeemedAt,
+        });
+      } else {
+        existing.visits += 1;
+        if (r.redeemedAt > existing.lastVisit) existing.lastVisit = r.redeemedAt;
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.visits - a.visits);
+  }, [myRedemptions]);
+
   const activeCampaigns = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = campaigns
@@ -546,6 +626,12 @@ export function UserAppSimulator({
         const store = stores.find((s) => s.id === c.storeId);
         if (!store) return null;
         if (c.status !== 'active' || store.approvalStatus !== 'approved') return null;
+        // Exclusive / targeted campaigns only appear to customers meeting the store visit filter
+        const isTargeted = c.audienceMode === 'returning_customers' || (c.minPurchases ?? 0) > 0;
+        if (isTargeted && (c.minPurchases ?? 0) > 0) {
+          const visits = getMyStoreVisits(store.id, c.minPurchasesWindowDays ?? 0);
+          if (visits < (c.minPurchases ?? 0)) return null;
+        }
         if (!userPrefs.allowedCategoryIds.includes(store.categoryId)) return null;
         if (selectedCategoryId !== 'all' && store.categoryId !== selectedCategoryId) return null;
         if (favoritesOnly && !favoriteIds.includes(c.id)) return null;
@@ -567,7 +653,7 @@ export function UserAppSimulator({
       list.sort((a, b) => b.campaign.id - a.campaign.id);
     }
     return list;
-  }, [campaigns, stores, userPrefs.allowedCategoryIds, selectedCategoryId, searchQuery, sortBy, favoritesOnly, favoriteIds]);
+  }, [campaigns, stores, userPrefs.allowedCategoryIds, selectedCategoryId, searchQuery, sortBy, favoritesOnly, favoriteIds, myRedemptions]);
 
   const savedCampaigns = campaigns.filter((c) => favoriteIds.includes(c.id));
   const detailCampaign = campaigns.find((c) => c.id === selectedCampaignId) ?? null;
@@ -775,7 +861,7 @@ export function UserAppSimulator({
 
                 <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 p-3 flex items-center gap-3">
                   <QrCodeImg
-                    value={`NEARBY:${detailCampaign.id}:${detailCampaign.promoCode.toUpperCase()}`}
+                    value={buildVoucherToken(detailCampaign)}
                     size={96}
                     alt={`رمز QR لعرض ${detailStore.nameAr}`}
                     className="shrink-0"
@@ -783,10 +869,10 @@ export function UserAppSimulator({
                   <div className="space-y-1 text-[11px] min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">قسيمة QR للاسترداد المباشر</div>
                     <div className="text-slate-500 dark:text-slate-400 leading-relaxed">
-                      أبرز هذا الرمز لصاحب المحل للتحقق الفوري وتطبيق {detailCampaign.discountText}.
+                      أبرز هذا الرمز لصاحب المحل للتحقق الفوري وتسجيل زيارتك تلقائياً برقمك الخاص ({customerId}).
                     </div>
                     <div className="font-mono text-[10px] text-teal-700 dark:text-teal-400 truncate" dir="ltr">
-                      NEARBY:{detailCampaign.id}:{detailCampaign.promoCode.toUpperCase()}
+                      {buildVoucherToken(detailCampaign)}
                     </div>
                   </div>
                 </div>
@@ -891,20 +977,21 @@ export function UserAppSimulator({
                   </form>
                 )}
 
-                {/* Digital Loyalty Stamp Card */}
+                {/* Digital Loyalty Stamp Card (personalized to this customer's anonymous ID) */}
                 {(() => {
-                  const storeCards = loyaltyCards.filter((lc) => lc.storeId === detailStore.id);
-                  const card = storeCards[0] ?? null;
+                  const card =
+                    myLoyaltyCards.find((lc) => lc.storeId === detailStore.id) ?? null;
                   const target = card?.targetStamps ?? 5;
                   const stamps = card?.stamps ?? 0;
                   const rewardsClaimed = card?.rewardsClaimed ?? 0;
+                  const myVisitsHere = getMyStoreVisits(detailStore.id, 0);
                   const ready = stamps >= target;
                   return (
                     <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
                           <Award className="w-4 h-4" />
-                          <span>بطاقة الولاء والطوابع الرقمية</span>
+                          <span>بطاقة الولاء الخاصة بك ({myVisitsHere} زيارة)</span>
                         </div>
                         <span className="font-mono text-[11px] tabular-nums text-amber-800 dark:text-amber-400">
                           {Math.min(stamps, target)}/{target}
@@ -1517,6 +1604,75 @@ export function UserAppSimulator({
               </div>
             ) : phoneTab === 'saved' ? (
               <div className="space-y-4">
+                {/* Personal Anonymous Customer Visits & Redeemed Discounts Summary */}
+                <div className="rounded-xl border border-teal-300 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/25 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+                      <Award className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                      <span>سجل زياراتي وبطاقات الخصم</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(customerId).catch(() => {});
+                        onNotify(`تم نسخ رقمك الخاص: ${customerId}`, 'success');
+                      }}
+                      title="نسخ رقمك الخاص"
+                      className="inline-flex items-center gap-1 rounded-full border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-mono font-semibold text-teal-800 dark:text-teal-300"
+                      dir="ltr"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{customerId}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                    <div className="rounded-lg bg-white dark:bg-slate-900 p-2 border border-teal-100 dark:border-teal-900/60">
+                      <div className="text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                        {myRedemptions.length}
+                      </div>
+                      <div className="text-[10px] text-slate-500">زياراتي</div>
+                    </div>
+                    <div className="rounded-lg bg-white dark:bg-slate-900 p-2 border border-teal-100 dark:border-teal-900/60">
+                      <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        {myRedemptions.length}
+                      </div>
+                      <div className="text-[10px] text-slate-500">خصومات مستفاد منها</div>
+                    </div>
+                    <div className="rounded-lg bg-white dark:bg-slate-900 p-2 border border-teal-100 dark:border-teal-900/60">
+                      <div className="text-base font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                        {myTotalRewardsClaimed}
+                      </div>
+                      <div className="text-[10px] text-slate-500">مكافآت الولاء</div>
+                    </div>
+                  </div>
+
+                  {myStoreVisitSummary.length > 0 ? (
+                    <div className="space-y-1 pt-1">
+                      {myStoreVisitSummary.map((item) => {
+                        const card = myLoyaltyCards.find((lc) => lc.storeId === item.storeId);
+                        return (
+                          <div
+                            key={item.storeId}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-white/90 dark:bg-slate-900/80 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                              {item.storeNameAr}
+                            </span>
+                            <span className="shrink-0 font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                              {item.visits} زيارة{card ? ` · طوابع ${Math.min(card.stamps, card.targetStamps)}/${card.targetStamps}` : ''}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                      بمجرد مسح قسيمة QR لدى أي متجر، تُسجَّل زيارتك تلقائياً برقمك الخاص ({customerId}) دون الحاجة لرقم هاتف أو كلمة مرور.
+                    </p>
+                  )}
+                </div>
+
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">

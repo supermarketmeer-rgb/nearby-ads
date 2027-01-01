@@ -291,6 +291,7 @@ export default function App() {
             categories={data.categories}
             userPrefs={data.userPrefs}
             notificationEvents={data.notificationEvents}
+            promoRedemptions={data.promoRedemptions ?? []}
             reviews={data.reviews ?? []}
             loyaltyCards={data.loyaltyCards ?? []}
             onRefresh={refresh}

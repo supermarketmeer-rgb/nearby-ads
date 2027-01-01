@@ -109,7 +109,11 @@ export const api = {
   getPushPublicKey: () =>
     request<{ publicKey: string; subscribersCount: number }>('/api/push/public-key'),
 
-  subscribePush: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+  subscribePush: (body: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    customerId?: string;
+  }) =>
     request<{ subscribed: boolean }>('/api/push/subscribe', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -356,6 +360,7 @@ export const api = {
     priorityScore: number;
     cooldownMinutes: number;
     maxRedemptions?: number;
+    audienceMode?: 'all' | 'returning_customers';
     minPurchases?: number;
     minPurchasesWindowDays?: number;
     startDate: string;

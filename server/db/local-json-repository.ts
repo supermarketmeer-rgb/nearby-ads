@@ -759,6 +759,7 @@ export class LocalJsonRepository implements DatabaseRepository {
     const record: PushSubscriptionRecord = {
       endpoint: sub.endpoint,
       keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+      customerId: sub.customerId || (existingIdx >= 0 ? this.state.pushSubscriptions[existingIdx].customerId : undefined),
       createdAt: new Date().toISOString(),
     };
     if (existingIdx >= 0) {
