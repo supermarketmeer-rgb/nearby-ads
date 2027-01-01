@@ -481,13 +481,18 @@ export function MerchantPortal({
         await api.updateCampaign(editingCampaignId, payload);
         onNotify('تم حفظ تعديلات الحملة الإعلانية بنجاح.', 'success');
       } else {
-        await api.createCampaign({
+        const res = await api.createCampaign({
           ...payload,
           storeId: activeStore.id,
           priorityScore: 2,
           cooldownMinutes: 240,
         });
-        onNotify('تم إنشاء الحملة الإعلانية وإرسالها لمراجعة الإدارة.', 'success');
+        onNotify(
+          res.campaign.status === 'active'
+            ? 'تم نشر الحملة الإعلانية مباشرة دون انتظار المراجعة!'
+            : 'تم إنشاء الإعلان الأول للمتجر وإرساله لمراجعة الإدارة.',
+          'success'
+        );
       }
       setShowCampaignForm(false);
       resetCampaignForm();

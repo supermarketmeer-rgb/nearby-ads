@@ -1683,13 +1683,21 @@ async function startServer() {
       res.status(403).json({ error: 'لا يمكنك إنشاء حملة لمتجر تابع لتاجر آخر.' });
       return;
     }
+    const allCampaigns = await repo.listCampaigns();
+    const storeHasApprovedAd = allCampaigns.some(
+      (c) =>
+        c.storeId === store.id &&
+        (c.status === 'active' || c.status === 'paused' || c.status === 'ended')
+    );
+    const initialStatus = storeHasApprovedAd ? 'active' : 'pending_review';
+
     const campaign = await repo.createCampaign({
       ...parsed.data,
       bannerUrl: parsed.data.bannerUrl ? safeImageUrl(parsed.data.bannerUrl) : undefined,
       merchantId: store.merchantId,
       hysteresisMeters: 20,
       dwellSeconds: 20,
-      status: 'pending_review',
+      status: initialStatus,
     });
     const actor = actorInfo(req);
     await repo.appendAuditLog({
@@ -1698,8 +1706,45 @@ async function startServer() {
       actionType: 'campaign.created',
       entityType: 'campaign',
       entityId: String(campaign.id),
-      summary: `إنشاء حملة (${campaign.nameAr}) للمتجر ${store.nameAr} بنطاق ${campaign.radiusMeters}م.`,
+      summary: storeHasApprovedAd
+        ? `إنشاء ونشر حملة تلقائياً (${campaign.nameAr}) للمتجر ${store.nameAr} بنطاق ${campaign.radiusMeters}م.`
+        : `إنشاء الحملة الأولى (${campaign.nameAr}) للمتجر ${store.nameAr} وإرسالها للمراجعة.`,
     });
+
+    // If auto-approved (not the store's first ad), broadcast Web Push immediately (respecting targeting)
+    if (initialStatus === 'active') {
+      const pushTitle = `${store.nameAr}${campaign.discountText ? ` · ${campaign.discountText}` : ''}`;
+      const pushBody = campaign.titleAr || campaign.headlineAr || 'تم نشر إعلان جديد بالقرب منك.';
+      let eligibleCustomerIds: Set<string> | null = null;
+      if (campaign.audienceMode === 'returning_customers' && (campaign.minPurchases ?? 0) > 0) {
+        const storeRedemptions = await repo.listPromoRedemptions(campaign.storeId);
+        const windowDays =
+          campaign.minPurchasesWindowDays && campaign.minPurchasesWindowDays > 0
+            ? campaign.minPurchasesWindowDays
+            : 0;
+        const cutoffMs = windowDays > 0 ? Date.now() - windowDays * 86400000 : 0;
+        const counts = new Map<string, number>();
+        for (const r of storeRedemptions) {
+          if (!r.customerRef) continue;
+          if (cutoffMs > 0) {
+            const t = new Date(r.redeemedAt).getTime();
+            if (!Number.isFinite(t) || t < cutoffMs) continue;
+          }
+          const key = r.customerRef.trim().toLowerCase();
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        eligibleCustomerIds = new Set<string>();
+        for (const [custKey, cnt] of counts.entries()) {
+          if (cnt >= (campaign.minPurchases ?? 1)) {
+            eligibleCustomerIds.add(custKey);
+          }
+        }
+      }
+      void broadcastWebPush({ title: pushTitle, body: pushBody, url: '/app' }, eligibleCustomerIds).catch((err) => {
+        console.error('Web Push broadcast failed:', err);
+      });
+    }
+
     res.status(201).json({ campaign });
   });
 
