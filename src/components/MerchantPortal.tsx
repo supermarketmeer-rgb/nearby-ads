@@ -2003,8 +2003,13 @@ export function MerchantPortal({
                   <input
                     required
                     value={redeemInput}
-                    onChange={(e) => setRedeemInput(e.target.value)}
-                    placeholder="مثال: NAKHEEL20 أو NEARBY:1:NAKHEEL20"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRedeemInput(val);
+                      const m = /^NEARBY:\d+:[A-Za-z0-9_-]+:([A-Za-z0-9_-]{3,40})$/i.exec(val.trim());
+                      if (m?.[1]) setRedeemRef(m[1].toUpperCase());
+                    }}
+                    placeholder="مثال: NAKHEEL20 أو NEARBY:1:NAKHEEL20:CUST-XXXXXX"
                     dir="ltr"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-mono"
                   />
@@ -2859,9 +2864,19 @@ export function MerchantPortal({
       {showScanner && (
         <QrScannerModal
           onDetected={(value) => {
-            setRedeemInput(value);
+            const cleaned = value.trim();
+            setRedeemInput(cleaned);
+            const m = /^NEARBY:\d+:[A-Za-z0-9_-]+:([A-Za-z0-9_-]{3,40})$/i.exec(cleaned);
+            if (m?.[1]) {
+              setRedeemRef(m[1].toUpperCase());
+            }
             setShowScanner(false);
-            onNotify('تمت قراءة رمز QR بنجاح. يمكنك الآن تأكيد الاسترداد.', 'success');
+            onNotify(
+              m?.[1]
+                ? `تمت قراءة رمز QR ورقم الزبون (${m[1].toUpperCase()}) تلقائياً. يمكنك الآن تأكيد الاسترداد.`
+                : 'تمت قراءة رمز QR بنجاح. يمكنك الآن تأكيد الاسترداد.',
+              'success'
+            );
           }}
           onClose={() => setShowScanner(false)}
         />
